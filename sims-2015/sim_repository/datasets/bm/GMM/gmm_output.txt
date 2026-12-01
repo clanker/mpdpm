@@ -1,0 +1,26 @@
+>> run_datasets_v3bm
+ +++ Starting Dataset bm:  Seed 1, size 143 x 11, (109), Max 1 - Repl 0
+    1.0000   45.6947         0    1.0000   30.0000    1.0000    0.0180
+    2.0000   46.6267         0    1.0000   36.0000    1.0204    0.3508
+    3.0000   49.9298         0    1.0000   40.0000    1.0927    0.8769
+    4.0000   64.2275    1.0000    1.0000   43.0000    1.4056    1.5469
+    5.0000   67.4454    3.0000    1.0000   45.0000    1.4760    2.2328
+
+%% Using 50 folds and 60 replicates (for 2 groups) doesn't matter.
+%% 50-fold CV error actually higher than 20-fold error.
+%%
+>> run_datasets_v3bm
+ +++ Starting Dataset bm:  Seed 1, size 143 x 11, (109), Max 1 - Repl 0
+    1.0000   45.7734         0    1.0000   50.0000    1.0000    0.0375
+    2.0000   45.9954         0    1.0000   60.0000    1.0048    0.8064
+    3.0000   51.8745         0    1.0000   66.0000    1.1333    2.1861
+
+%% If you run with 2 components (even though the CV minimum is 1):
+%%
+>> run_datasets_v3bm2
+ +++ Starting Dataset bm:  Seed 1, size 143 x 11, (109), Max 1 - Repl 0
+    2.0000   46.6267         0    2.0000   36.0000    1.0000    0.1990
+ +++ Dataset bm, Seed 1 (k=2)  error: 0.251751, [2140.786 / 8503.580],  time: 0.273098
+%%
+%% ...but there is no reason to do this if CV doesn't point to 2 components
+%%    being a good model.

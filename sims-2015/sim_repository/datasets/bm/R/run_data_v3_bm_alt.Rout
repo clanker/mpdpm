@@ -1,0 +1,372 @@
+
+R version 3.1.2 (2014-10-31) -- "Pumpkin Helmet"
+Copyright (C) 2014 The R Foundation for Statistical Computing
+Platform: x86_64-apple-darwin13.4.0 (64-bit)
+
+R is free software and comes with ABSOLUTELY NO WARRANTY.
+You are welcome to redistribute it under certain conditions.
+Type 'license()' or 'licence()' for distribution details.
+
+  Natural language support but running in an English locale
+
+R is a collaborative project with many contributors.
+Type 'contributors()' for more information and
+'citation()' on how to cite R or R packages in publications.
+
+Type 'demo()' for some demos, 'help()' for on-line help, or
+'help.start()' for an HTML browser interface to help.
+Type 'q()' to quit R.
+
+[Previously saved workspace restored]
+
+> setwd("/Users/clanker/Documents/Archive13/research/final/paper1sims_v3/datasets_v3/runfiles")
+> #source("../creation/creation_fxns.R")
+> source("../../kmixfun_v34.R")
+Package 'mclust' version 4.3
+Loading required package: MASS
+> source("../../otherfun.R")
+Loading required package: class
+
+Attaching package: ‘class’
+
+The following objects are masked from ‘package:FNN’:
+
+    knn, knn.cv
+
+Loaded mda 0.4-4
+
+randomForest 4.6-10
+Type rfNews() to see new features/changes/bug fixes.
+Loading required package: survival
+Loading required package: splines
+Loading required package: lattice
+Loading required package: parallel
+Loaded gbm 2.1.1
+Warning message:
+package ‘gbm’ was built under R version 3.1.3 
+> sodir <- "../../code"
+> filecode <- "bm"
+> 
+> # file v3_bf4.R: as optimal c is 1, run with c=2.
+> 
+> library(MASS)
+> library(glmnet)
+Loading required package: Matrix
+Loaded glmnet 1.9-8
+
+> fileroot <- paste("../csvfiles/", filecode, sep="")
+> numfolds <- 1
+> res <- matrix(NA, numfolds, 4)
+> pred <- NULL
+> 
+> for (cvno in 1:numfolds){
++ 	set.seed(0)
++ 	dat <- read.csv(paste(fileroot, "1f", cvno, 'a.csv', sep=''), header=F)
++ 	n <- nrow(dat)
++ 	d <- ncol(dat)
++ 	train <- dat[3:n,]
++ 	sm <- dat[1,1]
++ 	ssd <- dat[2,1]
++ 	test <- read.csv(paste(fileroot, "1f", cvno, 'b.csv', sep=''), header=F)
++ 	truth <- test[,1]
++ 	te_rf <- (truth - dat[1,1])/dat[2,1]
++ 	
++ 	out.rf <- getpred.rf3(train, test, nlist=1:25)
++ 	pred2 <- out.rf$pred * ssd + sm
++ 	res[cvno,2] <- sum((truth-pred2)^2)
++ 	res[cvno,1] <- sum((truth-mean(truth))^2)
++ 
++ 	pred1 <- getpred.ridge(train, test)
++ 	pred3 <- pred1 * ssd + sm
++ 	res[cvno,3] <- sum((truth-pred3)^2)
++ 
++ 	out2 <- getpredv3.knn(train, test)
++ 	pred4 <- out2$pred * ssd + sm
++ 	res[cvno,4] <- sum((truth-pred4)^2)
++ 
++ 	savename <- paste("run_v3_FINAL", filecode, "_alt.Rdata", sep="")
++ 	pred <- rbind(pred, cbind(cvno, pred2, pred3, pred4))
++ 	save(res, pred, file=savename)
++ }
+
+NEW MINIMUM: mtry=1  nodesize=1, OOB error=7.174541e+01. (ntrees=900, slope=0.0035)
+
+NEW MINIMUM: mtry=2  nodesize=1, OOB error=5.819716e+01. (ntrees=500, slope=0.0050)
+
+NEW MINIMUM: mtry=3  nodesize=1, OOB error=5.438989e+01. (ntrees=900, slope=0.0023)
+
+NEW MINIMUM: mtry=4  nodesize=1, OOB error=5.083759e+01. (ntrees=700, slope=0.0118)
+
+NEW MINIMUM: mtry=5  nodesize=1, OOB error=4.995088e+01. (ntrees=900, slope=0.0027)
+ ..... mtry=6  nodesize=1, OOB error=5.354671e+01, ntrees=1500, slope=0.0096
+ ..... mtry=7  nodesize=1, OOB error=5.234980e+01, ntrees=500, slope=0.0000
+
+NEW MINIMUM: mtry=8  nodesize=1, OOB error=4.889299e+01. (ntrees=500, slope=0.0034)
+ ..... mtry=9  nodesize=1, OOB error=5.091392e+01, ntrees=1100, slope=0.0038
+ ..... mtry=10  nodesize=1, OOB error=5.208014e+01, ntrees=900, slope=0.0028
+ ..... mtry=1  nodesize=2, OOB error=7.235723e+01, ntrees=700, slope=0.0043
+ ..... mtry=2  nodesize=2, OOB error=5.663499e+01, ntrees=1500, slope=0.0006
+ ..... mtry=3  nodesize=2, OOB error=5.666653e+01, ntrees=500, slope=0.0088
+ ..... mtry=4  nodesize=2, OOB error=5.327932e+01, ntrees=1700, slope=0.0051
+ ..... mtry=5  nodesize=2, OOB error=5.368182e+01, ntrees=700, slope=0.0079
+ ..... mtry=6  nodesize=2, OOB error=5.069957e+01, ntrees=1100, slope=0.0002
+ ..... mtry=7  nodesize=2, OOB error=5.394595e+01, ntrees=900, slope=0.0111
+ ..... mtry=8  nodesize=2, OOB error=5.507251e+01, ntrees=1300, slope=0.0050
+ ..... mtry=9  nodesize=2, OOB error=5.212509e+01, ntrees=700, slope=0.0049
+ ..... mtry=10  nodesize=2, OOB error=5.735084e+01, ntrees=500, slope=0.0173
+ ..... mtry=1  nodesize=3, OOB error=7.414224e+01, ntrees=700, slope=0.0094
+ ..... mtry=2  nodesize=3, OOB error=6.390555e+01, ntrees=1100, slope=0.0087
+ ..... mtry=3  nodesize=3, OOB error=5.352444e+01, ntrees=500, slope=0.0002
+ ..... mtry=4  nodesize=3, OOB error=5.230618e+01, ntrees=1300, slope=0.0000
+ ..... mtry=5  nodesize=3, OOB error=5.331985e+01, ntrees=500, slope=0.0057
+ ..... mtry=6  nodesize=3, OOB error=5.374568e+01, ntrees=1100, slope=0.0038
+ ..... mtry=7  nodesize=3, OOB error=5.097698e+01, ntrees=500, slope=0.0133
+ ..... mtry=8  nodesize=3, OOB error=4.960684e+01, ntrees=700, slope=0.0091
+ ..... mtry=9  nodesize=3, OOB error=5.198169e+01, ntrees=500, slope=0.0000
+ ..... mtry=10  nodesize=3, OOB error=5.329186e+01, ntrees=700, slope=0.0178
+ ..... mtry=1  nodesize=4, OOB error=6.995410e+01, ntrees=700, slope=0.0002
+ ..... mtry=2  nodesize=4, OOB error=5.491274e+01, ntrees=900, slope=0.0003
+ ..... mtry=3  nodesize=4, OOB error=5.436447e+01, ntrees=500, slope=0.0065
+ ..... mtry=4  nodesize=4, OOB error=5.202169e+01, ntrees=900, slope=0.0032
+ ..... mtry=5  nodesize=4, OOB error=5.063492e+01, ntrees=700, slope=0.0011
+ ..... mtry=6  nodesize=4, OOB error=5.272568e+01, ntrees=500, slope=0.0091
+ ..... mtry=7  nodesize=4, OOB error=5.443016e+01, ntrees=1100, slope=0.0002
+ ..... mtry=8  nodesize=4, OOB error=5.388384e+01, ntrees=500, slope=0.0198
+ ..... mtry=9  nodesize=4, OOB error=5.230411e+01, ntrees=1100, slope=0.0024
+
+NEW MINIMUM: mtry=10  nodesize=4, OOB error=4.815479e+01. (ntrees=1100, slope=0.0028)
+ ..... mtry=1  nodesize=5, OOB error=6.733297e+01, ntrees=500, slope=0.0120
+ ..... mtry=2  nodesize=5, OOB error=5.926832e+01, ntrees=500, slope=0.0012
+ ..... mtry=3  nodesize=5, OOB error=5.424849e+01, ntrees=500, slope=0.0236
+ ..... mtry=4  nodesize=5, OOB error=4.859708e+01, ntrees=700, slope=0.0019
+ ..... mtry=5  nodesize=5, OOB error=5.342304e+01, ntrees=700, slope=0.0046
+ ..... mtry=6  nodesize=5, OOB error=5.571420e+01, ntrees=500, slope=0.0006
+ ..... mtry=7  nodesize=5, OOB error=5.088413e+01, ntrees=900, slope=0.0020
+
+NEW MINIMUM: mtry=8  nodesize=5, OOB error=4.767320e+01. (ntrees=700, slope=0.0002)
+ ..... mtry=9  nodesize=5, OOB error=5.339025e+01, ntrees=700, slope=0.0141
+ ..... mtry=10  nodesize=5, OOB error=4.977765e+01, ntrees=1300, slope=0.0040
+ ..... mtry=1  nodesize=6, OOB error=6.501964e+01, ntrees=900, slope=0.0087
+ ..... mtry=2  nodesize=6, OOB error=5.669160e+01, ntrees=500, slope=0.0025
+ ..... mtry=3  nodesize=6, OOB error=5.125098e+01, ntrees=500, slope=0.0048
+ ..... mtry=4  nodesize=6, OOB error=5.240148e+01, ntrees=700, slope=0.0035
+ ..... mtry=5  nodesize=6, OOB error=5.229099e+01, ntrees=1300, slope=0.0004
+ ..... mtry=6  nodesize=6, OOB error=5.322456e+01, ntrees=500, slope=0.0016
+ ..... mtry=7  nodesize=6, OOB error=5.379123e+01, ntrees=700, slope=0.0048
+ ..... mtry=8  nodesize=6, OOB error=5.460468e+01, ntrees=700, slope=0.0023
+ ..... mtry=9  nodesize=6, OOB error=5.299736e+01, ntrees=700, slope=0.0168
+ ..... mtry=10  nodesize=6, OOB error=5.379818e+01, ntrees=900, slope=0.0052
+ ..... mtry=1  nodesize=7, OOB error=7.096632e+01, ntrees=1700, slope=0.0014
+ ..... mtry=2  nodesize=7, OOB error=6.057775e+01, ntrees=500, slope=0.0016
+ ..... mtry=3  nodesize=7, OOB error=5.397291e+01, ntrees=500, slope=0.0136
+ ..... mtry=4  nodesize=7, OOB error=5.390052e+01, ntrees=500, slope=0.0076
+ ..... mtry=5  nodesize=7, OOB error=5.295507e+01, ntrees=700, slope=0.0066
+ ..... mtry=6  nodesize=7, OOB error=5.140869e+01, ntrees=700, slope=0.0074
+ ..... mtry=7  nodesize=7, OOB error=5.283136e+01, ntrees=2300, slope=0.0014
+ ..... mtry=8  nodesize=7, OOB error=5.131638e+01, ntrees=500, slope=0.0025
+ ..... mtry=9  nodesize=7, OOB error=4.973183e+01, ntrees=500, slope=0.0136
+ ..... mtry=10  nodesize=7, OOB error=5.156497e+01, ntrees=900, slope=0.0002
+ ..... mtry=1  nodesize=8, OOB error=7.536224e+01, ntrees=500, slope=0.0182
+ ..... mtry=2  nodesize=8, OOB error=6.304221e+01, ntrees=500, slope=0.0030
+ ..... mtry=3  nodesize=8, OOB error=5.886791e+01, ntrees=500, slope=0.0036
+ ..... mtry=4  nodesize=8, OOB error=5.153836e+01, ntrees=900, slope=0.0003
+ ..... mtry=5  nodesize=8, OOB error=5.177775e+01, ntrees=2500, slope=0.0021
+ ..... mtry=6  nodesize=8, OOB error=5.191245e+01, ntrees=1100, slope=0.0059
+ ..... mtry=7  nodesize=8, OOB error=5.104110e+01, ntrees=500, slope=0.0091
+ ..... mtry=8  nodesize=8, OOB error=5.051012e+01, ntrees=700, slope=0.0018
+ ..... mtry=9  nodesize=8, OOB error=5.317389e+01, ntrees=700, slope=0.0074
+ ..... mtry=10  nodesize=8, OOB error=5.010923e+01, ntrees=700, slope=0.0057
+ ..... mtry=1  nodesize=9, OOB error=7.240240e+01, ntrees=500, slope=0.0059
+ ..... mtry=2  nodesize=9, OOB error=5.508851e+01, ntrees=500, slope=0.0063
+ ..... mtry=3  nodesize=9, OOB error=5.663079e+01, ntrees=900, slope=0.0056
+ ..... mtry=4  nodesize=9, OOB error=5.569859e+01, ntrees=700, slope=0.0024
+ ..... mtry=5  nodesize=9, OOB error=5.447098e+01, ntrees=900, slope=0.0006
+ ..... mtry=6  nodesize=9, OOB error=5.310353e+01, ntrees=700, slope=0.0105
+
+NEW MINIMUM: mtry=7  nodesize=9, OOB error=4.630221e+01. (ntrees=700, slope=0.0023)
+ ..... mtry=8  nodesize=9, OOB error=5.056681e+01, ntrees=900, slope=0.0051
+ ..... mtry=9  nodesize=9, OOB error=4.769410e+01, ntrees=1500, slope=0.0022
+ ..... mtry=10  nodesize=9, OOB error=5.151017e+01, ntrees=700, slope=0.0004
+ ..... mtry=1  nodesize=10, OOB error=7.152733e+01, ntrees=900, slope=0.0095
+ ..... mtry=2  nodesize=10, OOB error=5.971465e+01, ntrees=700, slope=0.0028
+ ..... mtry=3  nodesize=10, OOB error=5.488513e+01, ntrees=500, slope=0.0053
+ ..... mtry=4  nodesize=10, OOB error=4.833324e+01, ntrees=700, slope=0.0039
+ ..... mtry=5  nodesize=10, OOB error=5.652485e+01, ntrees=700, slope=0.0124
+ ..... mtry=6  nodesize=10, OOB error=5.246223e+01, ntrees=700, slope=0.0078
+ ..... mtry=7  nodesize=10, OOB error=4.893711e+01, ntrees=700, slope=0.0047
+ ..... mtry=8  nodesize=10, OOB error=5.085754e+01, ntrees=1500, slope=0.0035
+ ..... mtry=9  nodesize=10, OOB error=5.230061e+01, ntrees=1500, slope=0.0011
+ ..... mtry=10  nodesize=10, OOB error=5.223633e+01, ntrees=700, slope=0.0032
+ ..... mtry=1  nodesize=11, OOB error=7.426989e+01, ntrees=900, slope=0.0020
+ ..... mtry=2  nodesize=11, OOB error=6.134636e+01, ntrees=500, slope=0.0065
+ ..... mtry=3  nodesize=11, OOB error=5.628042e+01, ntrees=900, slope=0.0053
+ ..... mtry=4  nodesize=11, OOB error=5.157716e+01, ntrees=900, slope=0.0099
+ ..... mtry=5  nodesize=11, OOB error=5.245464e+01, ntrees=500, slope=0.0027
+ ..... mtry=6  nodesize=11, OOB error=5.038983e+01, ntrees=500, slope=0.0013
+ ..... mtry=7  nodesize=11, OOB error=5.219588e+01, ntrees=900, slope=0.0021
+ ..... mtry=8  nodesize=11, OOB error=5.288914e+01, ntrees=700, slope=0.0038
+ ..... mtry=9  nodesize=11, OOB error=5.056532e+01, ntrees=700, slope=0.0022
+ ..... mtry=10  nodesize=11, OOB error=4.782153e+01, ntrees=700, slope=0.0039
+ ..... mtry=1  nodesize=12, OOB error=7.121500e+01, ntrees=900, slope=0.0002
+ ..... mtry=2  nodesize=12, OOB error=5.623420e+01, ntrees=700, slope=0.0001
+ ..... mtry=3  nodesize=12, OOB error=5.262592e+01, ntrees=500, slope=0.0010
+ ..... mtry=4  nodesize=12, OOB error=5.646272e+01, ntrees=700, slope=0.0027
+ ..... mtry=5  nodesize=12, OOB error=5.132442e+01, ntrees=900, slope=0.0008
+ ..... mtry=6  nodesize=12, OOB error=5.118990e+01, ntrees=500, slope=0.0068
+ ..... mtry=7  nodesize=12, OOB error=5.216060e+01, ntrees=700, slope=0.0019
+ ..... mtry=8  nodesize=12, OOB error=4.939623e+01, ntrees=500, slope=0.0010
+ ..... mtry=9  nodesize=12, OOB error=5.206867e+01, ntrees=900, slope=0.0018
+ ..... mtry=10  nodesize=12, OOB error=4.776722e+01, ntrees=500, slope=0.0036
+ ..... mtry=1  nodesize=13, OOB error=7.131534e+01, ntrees=1100, slope=0.0011
+ ..... mtry=2  nodesize=13, OOB error=6.093501e+01, ntrees=900, slope=0.0029
+ ..... mtry=3  nodesize=13, OOB error=5.813407e+01, ntrees=900, slope=0.0091
+ ..... mtry=4  nodesize=13, OOB error=5.684284e+01, ntrees=1300, slope=0.0036
+ ..... mtry=5  nodesize=13, OOB error=5.310689e+01, ntrees=500, slope=0.0019
+ ..... mtry=6  nodesize=13, OOB error=5.336913e+01, ntrees=700, slope=0.0007
+ ..... mtry=7  nodesize=13, OOB error=5.198890e+01, ntrees=1900, slope=0.0025
+ ..... mtry=8  nodesize=13, OOB error=4.995627e+01, ntrees=500, slope=0.0014
+ ..... mtry=9  nodesize=13, OOB error=5.152716e+01, ntrees=1100, slope=0.0033
+ ..... mtry=10  nodesize=13, OOB error=5.011450e+01, ntrees=700, slope=0.0054
+ ..... mtry=1  nodesize=14, OOB error=7.574772e+01, ntrees=900, slope=0.0024
+ ..... mtry=2  nodesize=14, OOB error=6.024226e+01, ntrees=500, slope=0.0127
+ ..... mtry=3  nodesize=14, OOB error=5.518219e+01, ntrees=900, slope=0.0016
+ ..... mtry=4  nodesize=14, OOB error=5.409216e+01, ntrees=700, slope=0.0029
+ ..... mtry=5  nodesize=14, OOB error=5.267451e+01, ntrees=900, slope=0.0007
+ ..... mtry=6  nodesize=14, OOB error=5.287233e+01, ntrees=500, slope=0.0114
+ ..... mtry=7  nodesize=14, OOB error=5.028684e+01, ntrees=700, slope=0.0059
+ ..... mtry=8  nodesize=14, OOB error=5.342031e+01, ntrees=500, slope=0.0103
+ ..... mtry=9  nodesize=14, OOB error=5.108366e+01, ntrees=700, slope=0.0064
+ ..... mtry=10  nodesize=14, OOB error=4.848730e+01, ntrees=500, slope=0.0037
+ ..... mtry=1  nodesize=15, OOB error=7.640051e+01, ntrees=500, slope=0.0168
+ ..... mtry=2  nodesize=15, OOB error=6.438556e+01, ntrees=700, slope=0.0018
+ ..... mtry=3  nodesize=15, OOB error=5.617767e+01, ntrees=500, slope=0.0027
+ ..... mtry=4  nodesize=15, OOB error=4.999160e+01, ntrees=700, slope=0.0037
+ ..... mtry=5  nodesize=15, OOB error=5.376157e+01, ntrees=900, slope=0.0049
+ ..... mtry=6  nodesize=15, OOB error=5.484656e+01, ntrees=500, slope=0.0083
+ ..... mtry=7  nodesize=15, OOB error=4.998727e+01, ntrees=700, slope=0.0113
+ ..... mtry=8  nodesize=15, OOB error=5.069007e+01, ntrees=700, slope=0.0060
+ ..... mtry=9  nodesize=15, OOB error=5.022139e+01, ntrees=500, slope=0.0025
+ ..... mtry=10  nodesize=15, OOB error=5.365656e+01, ntrees=700, slope=0.0010
+ ..... mtry=1  nodesize=16, OOB error=8.314226e+01, ntrees=1300, slope=0.0015
+ ..... mtry=2  nodesize=16, OOB error=6.656559e+01, ntrees=700, slope=0.0154
+ ..... mtry=3  nodesize=16, OOB error=5.572936e+01, ntrees=700, slope=0.0030
+ ..... mtry=4  nodesize=16, OOB error=5.478094e+01, ntrees=500, slope=0.0001
+ ..... mtry=5  nodesize=16, OOB error=5.139494e+01, ntrees=1900, slope=0.0008
+ ..... mtry=6  nodesize=16, OOB error=5.289757e+01, ntrees=900, slope=0.0013
+ ..... mtry=7  nodesize=16, OOB error=5.020536e+01, ntrees=700, slope=0.0034
+ ..... mtry=8  nodesize=16, OOB error=4.999483e+01, ntrees=1300, slope=0.0018
+ ..... mtry=9  nodesize=16, OOB error=5.109353e+01, ntrees=700, slope=0.0016
+ ..... mtry=10  nodesize=16, OOB error=5.020584e+01, ntrees=900, slope=0.0051
+ ..... mtry=1  nodesize=17, OOB error=8.136860e+01, ntrees=1300, slope=0.0025
+ ..... mtry=2  nodesize=17, OOB error=6.278482e+01, ntrees=500, slope=0.0064
+ ..... mtry=3  nodesize=17, OOB error=6.149640e+01, ntrees=500, slope=0.0076
+ ..... mtry=4  nodesize=17, OOB error=5.559322e+01, ntrees=700, slope=0.0007
+ ..... mtry=5  nodesize=17, OOB error=5.261547e+01, ntrees=1100, slope=0.0028
+ ..... mtry=6  nodesize=17, OOB error=5.057244e+01, ntrees=500, slope=0.0000
+ ..... mtry=7  nodesize=17, OOB error=5.140116e+01, ntrees=700, slope=0.0033
+ ..... mtry=8  nodesize=17, OOB error=5.383246e+01, ntrees=500, slope=0.0029
+ ..... mtry=9  nodesize=17, OOB error=5.067579e+01, ntrees=700, slope=0.0075
+ ..... mtry=10  nodesize=17, OOB error=5.107270e+01, ntrees=700, slope=0.0001
+ ..... mtry=1  nodesize=18, OOB error=7.181510e+01, ntrees=700, slope=0.0020
+ ..... mtry=2  nodesize=18, OOB error=7.008496e+01, ntrees=900, slope=0.0091
+ ..... mtry=3  nodesize=18, OOB error=5.725482e+01, ntrees=900, slope=0.0040
+ ..... mtry=4  nodesize=18, OOB error=5.551091e+01, ntrees=700, slope=0.0044
+ ..... mtry=5  nodesize=18, OOB error=5.047790e+01, ntrees=500, slope=0.0011
+ ..... mtry=6  nodesize=18, OOB error=5.389979e+01, ntrees=700, slope=0.0012
+ ..... mtry=7  nodesize=18, OOB error=5.342913e+01, ntrees=500, slope=0.0124
+ ..... mtry=8  nodesize=18, OOB error=5.176369e+01, ntrees=1100, slope=0.0026
+ ..... mtry=9  nodesize=18, OOB error=5.056276e+01, ntrees=700, slope=0.0001
+ ..... mtry=10  nodesize=18, OOB error=4.982848e+01, ntrees=700, slope=0.0007
+ ..... mtry=1  nodesize=19, OOB error=7.897527e+01, ntrees=700, slope=0.0085
+ ..... mtry=2  nodesize=19, OOB error=6.419773e+01, ntrees=700, slope=0.0051
+ ..... mtry=3  nodesize=19, OOB error=5.706195e+01, ntrees=500, slope=0.0012
+ ..... mtry=4  nodesize=19, OOB error=5.422455e+01, ntrees=700, slope=0.0006
+ ..... mtry=5  nodesize=19, OOB error=4.958210e+01, ntrees=700, slope=0.0005
+ ..... mtry=6  nodesize=19, OOB error=5.154722e+01, ntrees=500, slope=0.0047
+ ..... mtry=7  nodesize=19, OOB error=5.206719e+01, ntrees=500, slope=0.0068
+ ..... mtry=8  nodesize=19, OOB error=5.054786e+01, ntrees=500, slope=0.0106
+ ..... mtry=9  nodesize=19, OOB error=5.048741e+01, ntrees=500, slope=0.0078
+ ..... mtry=10  nodesize=19, OOB error=5.043501e+01, ntrees=700, slope=0.0008
+ ..... mtry=1  nodesize=20, OOB error=8.533357e+01, ntrees=500, slope=0.0098
+ ..... mtry=2  nodesize=20, OOB error=7.134317e+01, ntrees=1500, slope=0.0019
+ ..... mtry=3  nodesize=20, OOB error=6.103025e+01, ntrees=900, slope=0.0048
+ ..... mtry=4  nodesize=20, OOB error=5.790570e+01, ntrees=900, slope=0.0116
+ ..... mtry=5  nodesize=20, OOB error=5.226112e+01, ntrees=900, slope=0.0023
+ ..... mtry=6  nodesize=20, OOB error=5.147692e+01, ntrees=700, slope=0.0004
+ ..... mtry=7  nodesize=20, OOB error=5.105351e+01, ntrees=900, slope=0.0009
+ ..... mtry=8  nodesize=20, OOB error=5.139951e+01, ntrees=700, slope=0.0034
+ ..... mtry=9  nodesize=20, OOB error=5.038372e+01, ntrees=500, slope=0.0144
+ ..... mtry=10  nodesize=20, OOB error=5.260969e+01, ntrees=1100, slope=0.0013
+ ..... mtry=1  nodesize=21, OOB error=8.538075e+01, ntrees=500, slope=0.0131
+ ..... mtry=2  nodesize=21, OOB error=7.168420e+01, ntrees=1500, slope=0.0009
+ ..... mtry=3  nodesize=21, OOB error=6.061004e+01, ntrees=900, slope=0.0045
+ ..... mtry=4  nodesize=21, OOB error=5.661994e+01, ntrees=900, slope=0.0100
+ ..... mtry=5  nodesize=21, OOB error=5.288370e+01, ntrees=900, slope=0.0016
+ ..... mtry=6  nodesize=21, OOB error=5.210141e+01, ntrees=700, slope=0.0011
+ ..... mtry=7  nodesize=21, OOB error=5.097137e+01, ntrees=900, slope=0.0011
+ ..... mtry=8  nodesize=21, OOB error=5.148961e+01, ntrees=700, slope=0.0034
+ ..... mtry=9  nodesize=21, OOB error=5.041454e+01, ntrees=500, slope=0.0164
+ ..... mtry=10  nodesize=21, OOB error=5.235110e+01, ntrees=1100, slope=0.0008
+ ..... mtry=1  nodesize=22, OOB error=8.350699e+01, ntrees=500, slope=0.0200
+ ..... mtry=2  nodesize=22, OOB error=6.570529e+01, ntrees=1100, slope=0.0062
+ ..... mtry=3  nodesize=22, OOB error=5.737082e+01, ntrees=700, slope=0.0038
+ ..... mtry=4  nodesize=22, OOB error=5.446496e+01, ntrees=500, slope=0.0016
+ ..... mtry=5  nodesize=22, OOB error=5.611838e+01, ntrees=1500, slope=0.0006
+ ..... mtry=6  nodesize=22, OOB error=5.466855e+01, ntrees=700, slope=0.0056
+ ..... mtry=7  nodesize=22, OOB error=4.934115e+01, ntrees=700, slope=0.0010
+ ..... mtry=8  nodesize=22, OOB error=5.094601e+01, ntrees=700, slope=0.0024
+ ..... mtry=9  nodesize=22, OOB error=5.189505e+01, ntrees=700, slope=0.0078
+ ..... mtry=10  nodesize=22, OOB error=5.388640e+01, ntrees=500, slope=0.0004
+ ..... mtry=1  nodesize=23, OOB error=8.400435e+01, ntrees=500, slope=0.0170
+ ..... mtry=2  nodesize=23, OOB error=6.638225e+01, ntrees=1100, slope=0.0071
+ ..... mtry=3  nodesize=23, OOB error=5.734636e+01, ntrees=700, slope=0.0046
+ ..... mtry=4  nodesize=23, OOB error=5.459736e+01, ntrees=500, slope=0.0063
+ ..... mtry=5  nodesize=23, OOB error=5.543672e+01, ntrees=1500, slope=0.0000
+ ..... mtry=6  nodesize=23, OOB error=5.489164e+01, ntrees=700, slope=0.0051
+ ..... mtry=7  nodesize=23, OOB error=5.146953e+01, ntrees=1100, slope=0.0006
+ ..... mtry=8  nodesize=23, OOB error=5.104606e+01, ntrees=700, slope=0.0014
+ ..... mtry=9  nodesize=23, OOB error=5.213075e+01, ntrees=700, slope=0.0090
+ ..... mtry=10  nodesize=23, OOB error=5.320916e+01, ntrees=1300, slope=0.0011
+ ..... mtry=1  nodesize=24, OOB error=8.472587e+01, ntrees=500, slope=0.0193
+ ..... mtry=2  nodesize=24, OOB error=6.310191e+01, ntrees=1100, slope=0.0048
+ ..... mtry=3  nodesize=24, OOB error=5.756712e+01, ntrees=700, slope=0.0050
+ ..... mtry=4  nodesize=24, OOB error=5.532360e+01, ntrees=500, slope=0.0054
+ ..... mtry=5  nodesize=24, OOB error=5.194960e+01, ntrees=1100, slope=0.0011
+ ..... mtry=6  nodesize=24, OOB error=5.537462e+01, ntrees=700, slope=0.0054
+ ..... mtry=7  nodesize=24, OOB error=5.144059e+01, ntrees=1100, slope=0.0011
+ ..... mtry=8  nodesize=24, OOB error=5.114490e+01, ntrees=700, slope=0.0008
+ ..... mtry=9  nodesize=24, OOB error=5.177070e+01, ntrees=700, slope=0.0088
+ ..... mtry=10  nodesize=24, OOB error=5.077671e+01, ntrees=1100, slope=0.0009
+ ..... mtry=1  nodesize=25, OOB error=8.006257e+01, ntrees=900, slope=0.0007
+ ..... mtry=2  nodesize=25, OOB error=7.112700e+01, ntrees=900, slope=0.0033
+ ..... mtry=3  nodesize=25, OOB error=5.789988e+01, ntrees=700, slope=0.0072
+ ..... mtry=4  nodesize=25, OOB error=5.782716e+01, ntrees=500, slope=0.0113
+ ..... mtry=5  nodesize=25, OOB error=5.719498e+01, ntrees=700, slope=0.0025
+ ..... mtry=6  nodesize=25, OOB error=5.497519e+01, ntrees=700, slope=0.0033
+ ..... mtry=7  nodesize=25, OOB error=5.299337e+01, ntrees=700, slope=0.0084
+ ..... mtry=8  nodesize=25, OOB error=5.129337e+01, ntrees=900, slope=0.0021
+ ..... mtry=9  nodesize=25, OOB error=5.375016e+01, ntrees=500, slope=0.0058
+ ..... mtry=10  nodesize=25, OOB error=5.306830e+01, ntrees=700, slope=0.0045
+
+Running a random forest with 7 variables and 9 nodesize...
+Optimal lambda is 1.221403 with kHKB = 1.2271  ( column 206 of 302 )
+1.221403e+00 
+   0.9982075 
+ kNN: initial k = 6 ... with best k = 7  ( 1 -- 20 )
+> cat('\n\nFinal results :',colSums(res),'\n')
+
+
+Final results : 8503.58 2789.712 2177.066 3179.845 
+> 	
+> 	
+> 	
+> 	
+> 
+> 
+> 
+> 
+> 
+> 
+> proc.time()
+   user  system elapsed 
+ 57.586   0.375  58.214 

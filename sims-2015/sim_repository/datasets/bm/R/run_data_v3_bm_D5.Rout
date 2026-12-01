@@ -1,0 +1,239 @@
+
+R version 3.1.2 (2014-10-31) -- "Pumpkin Helmet"
+Copyright (C) 2014 The R Foundation for Statistical Computing
+Platform: x86_64-apple-darwin13.4.0 (64-bit)
+
+R is free software and comes with ABSOLUTELY NO WARRANTY.
+You are welcome to redistribute it under certain conditions.
+Type 'license()' or 'licence()' for distribution details.
+
+  Natural language support but running in an English locale
+
+R is a collaborative project with many contributors.
+Type 'contributors()' for more information and
+'citation()' on how to cite R or R packages in publications.
+
+Type 'demo()' for some demos, 'help()' for on-line help, or
+'help.start()' for an HTML browser interface to help.
+Type 'q()' to quit R.
+
+[Previously saved workspace restored]
+
+> setwd("/Users/clanker/Documents/Archive13/research/final/paper1sims_v3/datasets_v3/runfiles")
+> #source("../creation/creation_fxns.R")
+> source("../../kmixfun_v34.R")
+Package 'mclust' version 4.3
+Loading required package: MASS
+> source("../../otherfun.R")
+Loading required package: class
+
+Attaching package: ‘class’
+
+The following objects are masked from ‘package:FNN’:
+
+    knn, knn.cv
+
+Loaded mda 0.4-4
+
+randomForest 4.6-10
+Type rfNews() to see new features/changes/bug fixes.
+Loading required package: survival
+Loading required package: splines
+Loading required package: lattice
+Loading required package: parallel
+Loaded gbm 2.1.1
+Warning message:
+package ‘gbm’ was built under R version 3.1.3 
+> sodir <- "../../code"
+> filecode <- "bm"
+> 
+> # file v3_bf4.R: as optimal c is 1, run with c=2.
+> 
+> library(MASS)
+> library(glmnet)
+Loading required package: Matrix
+Loaded glmnet 1.9-8
+
+> fileroot <- paste("../csvfiles/", filecode, sep="")
+> numfolds <- 1
+> res <- matrix(NA, numfolds, 7)
+> pred <- NULL
+> 
+> for (cvno in 1:numfolds){
++ 	set.seed(0)
++ 	dat <- read.csv(paste(fileroot, "1f", cvno, 'a.csv', sep=''), header=F)
++ 	n <- nrow(dat)
++ 	d <- ncol(dat)
++ 	train <- dat[3:n,]
++ 	sm <- dat[1,1]
++ 	ssd <- dat[2,1]
++ 	test <- read.csv(paste(fileroot, "1f", cvno, 'b.csv', sep=''), header=F)
++ 	truth <- test[,1]
++ 	te_rf <- (truth - dat[1,1])/dat[2,1]
++ 	
++ 	out.rf <- randomForest(x=train[,-1], y=train[,1], 
++ 		xtest=test[,-1], ytest=te_rf, 
++ 		ntree=2000, do.trace=200)
++ 	pred2 <- out.rf$test$predicted * ssd + sm
++ 	res[cvno,2] <- sum((truth-pred2)^2)
++ 	res[cvno,1] <- sum((truth-mean(truth))^2)
++ 
++ 	names(train) <- paste('V', 1:d, sep="")
++ 	names(test) <- paste('V', 1:d, sep="")
++ 	out1 <- lm.ridge(V1 ~ ., data=train, lambda=c(0,exp(-100:20/10)))
++ 	isc <- which.min(out1$GCV)
++ 	print(isc)
++ 	print((out1$GCV[1] - out1$GCV[isc])/out1$GCV[isc])
++ 	pred1 <- out1$ym + out1$coef[,isc] %*% ((t(test[,-1]) - out1$xm)/out1$scales)
++ 	pred1 <- as.double(pred1)
++ 	pred3 <- pred1 * ssd + sm
++ 	res[cvno,3] <- sum((truth-pred3)^2)
++ 
++ 	out2 <- getpred.knn(train, test)
++ 	pred4 <- out2$pred * ssd + sm
++ 	res[cvno,4] <- sum((truth-pred4)^2)
++ 
++ 	out.glm <- glmnet(as.matrix(train[,-1]), train[,1])
++ 	isc <- sum(out.glm$dev.ratio < .99*max(out.glm$dev.ratio))
++ 	pred.glm <- as.double(as.matrix(cbind(1, test[,-1])) %*% 
++ 		coef(out.glm,s=out.glm$lambda[isc]))
++ 	pred5 <- pred.glm * ssd + sm
++ 	res[cvno,5] <- sum((truth-pred5)^2)
++ 
++ 	cat('\n\nPreliminary results for cvno =',cvno,'::',round(res[cvno,1:5],4),'\n\n')
++ 
++ 	ccvid <- rep(1:10, length=nrow(train))
++ 	cmax <- 6
++ 	clist <- rep(1:cmax, 3)
++ 	nlist <- rep(c(10, 20, 40), each=cmax)
++ 	cres <- rep(0, length(nlist))
++ 	cat('\n')
++ 	so.dir="../../code"
++ 
++ 	cnum <- 1
++ 	for (i in 1:length(nlist)){
++ 		cat(i,clist[i],nlist[i],':: ')
++ 		if (clist[i] == 1){
++ 			for (ccvno in 1:max(ccvid)){
++ 				pr <- run.mclust_v2B(X=train[ccvid != ccvno,], sampsize=2500,
++ 					seedno=1, cmax=2, printlevel=0)
++ 				pr$mat[,,2] <- pr$mat[,,1]
++ 				out <- MPDPM(X=train[ccvid != ccvno,], S=pr$mat[,,1:2], wl=c(1,1), n=nlist[i], J=600,
++ 					Burn=1000, Thin=5, seed="patrick",
++ 			        	a=1, b=opt.beta, so.dir=so.dir, Xtest=train[ccvid == ccvno,],
++ 					yind=1, out.type=4, printlevel=0, iterprint=5000)
++ 				cres[i] <- cres[i] + sum((train[ccvid == ccvno,1]-out)^2)
++ 				cat(cres[i],'- ')
++ 			}
++ 		} else {
++ 			for (ccvno in 1:max(ccvid)){
++ 				pr <- run.mclust_v2B(X=train[ccvid != ccvno,], sampsize=2500,
++ 					seedno=1, cmax=clist[i], printlevel=0)
++ 				bl <- exp(pr$bic/pr$n); bl <- bl/sum(bl)
++ 				wl <- pr$wt * rep(bl, 1:length(bl)); wl <- wl/sum(wl)
++ 				#wl <- pr$wt * t(pr$prob)[upper.tri(t(pr$prob),diag=T)] # see note below (line 105)
++ 				#wl <- pr$wt
++ 				opt.beta <- 1
++ 
++ 				out <- MPDPM(X=train[ccvid != ccvno,], S=pr$mat, wl=wl, n=nlist[i], J=600,
++ 					Burn=1000, Thin=5, seed="patrick",
++ 		        	a=1, b=opt.beta, so.dir=so.dir, Xtest=train[ccvid == ccvno,],
++ 					yind=1, out.type=4, printlevel=0, iterprint=5000)
++ 				cres[i] <- cres[i] + sum((train[ccvid == ccvno,1]-out)^2)
++ 				cat(cres[i],'- ')
++ 			}
++ 		}
++ 		cat('=\n')
++ 	}
++ 	
++ 	copt <- which.min(cres)
++ 	cat('\n\nBest c =', copt, 'with', clist[copt], nlist[copt], '\n')
++ 	pr <- run.mclust_v2B(X=train, sampsize=2500, seedno=2015, cmax=clist[copt])
++ 	bl <- exp(pr$bic/pr$n); bl <- bl/sum(bl)
++ 	wl <- pr$wt * rep(bl, 1:length(bl)); wl <- wl/sum(wl)
++ 	#wl <- pr$wt * t(pr$prob)[upper.tri(t(pr$prob),diag=T)] # this is 1/sqrt(c) times
++ 			#   estimated mixture proportion, perhaps not a good way to do this
++ 			#
++ 			# This way yields weights that sum to 1+1/sqrt(2)+...+1/sqrt(c).
++ 	cat(wl)
++ 	cat("\n")
++ 	opt.beta <- 1
++ 
++ 	so.dir="../../code"
++ 	out <- MPDPM(X=train, S=pr$mat, wl=wl, n=20, J=1000,
++ 			 Burn=2500, Thin=10, seed="patrick",
++ 	         a=1, b=opt.beta, so.dir=so.dir, Xtest=test,
++ 			 yind=1, out.type=4, printlevel=2, iterprint=2500)
++ 	pred6 <- out * ssd + sm
++ 	res[cvno,6] <- sum((truth-pred6)^2)
++ 	cat('\n\n ==== Post-MPDPM results for cvno =',cvno,'::',round(res[cvno,1:6],4),'\n\n')
++ 
++ 	for (j in c(.1, .25, .5, 1, 2, 4, 10)){
++ 		out <- DPMG(X=train, S=pr$mat[,,1], wl=wl[1], n=50, J=1000,
++ 			 Burn=2500, Thin=10, seed="patrick", kappa=j,
++ 	         a=1, b=opt.beta, so.dir=so.dir, Xtest=test,
++ 			 yind=1, out.type=4, printlevel=2, iterprint=5000)
++ 		pred7 <- out * ssd + sm
++ 		res[cvno,7] <- sum((truth-pred7)^2)
++ 		cat('\nfor kappa =', j, res[cvno,7],'\n')
++ 	}
++ 	
++ 	cat('\n ***** \n ***** \n')
++ 	cat('Results for cvno =',cvno,'::',round(res[cvno,],1),'\n')
++ 	cat('\nTotals at cvno =',cvno,'::',round(colSums(res, na.rm=T),1))
++ 	cat('\n ***** \n ***** ')
++ 
++ 	savename <- paste("run_v3_", filecode, "_D5.Rdata", sep="")
++ 	pred <- rbind(pred, cbind(cvno, pred2, pred3, pred4, pred6, pred7))
++ 	save(res, pred, file=savename)
++ }
+     |      Out-of-bag   |       Test set    |
+Tree |      MSE  %Var(y) |      MSE  %Var(y) |
+ 200 |   0.3522    35.47 |   0.4136    33.88 |
+ 400 |    0.352    35.45 |   0.4033    33.04 |
+ 600 |   0.3516    35.41 |   0.4062    33.28 |
+ 800 |   0.3508    35.33 |   0.4031    33.02 |
+1000 |   0.3542    35.67 |   0.4048    33.16 |
+1200 |   0.3542    35.67 |   0.4035    33.06 |
+1400 |   0.3539    35.64 |   0.4049    33.17 |
+1600 |    0.356    35.85 |   0.4043    33.12 |
+1800 |   0.3571    35.96 |    0.405    33.18 |
+2000 |   0.3563    35.88 |   0.4043    33.12 |
+9.048374e-01 
+         101 
+0.000000e+00 
+ 0.002024343 
+ kNN: initial k = 15 ... with best k = 7  ( 5 -- 25 )
+
+
+Preliminary results for cvno = 1 :: 8503.58 2816.535 2181.466 3179.845 2124.168 
+
+
+1 1 10 :: 6.518298 - 12.96573 - 18.00457 - 21.40674 - 25.59941 - 30.8037 - 35.75415 - 40.55872 - 43.86263 - 47.47322 - =
+2 2 10 :: 6.442623 - 12.47602 - 17.96533 - 21.36782 - 25.58054 - 30.31858 - 35.1248 - 40.14889 - 43.4763 - 48.20971 - =
+3 3 10 :: 7.244135 - 13.70438 - 18.92388 - 23.14343 - 27.42472 - 32.10428 - 36.15292 - 42.61547 - 45.81508 - 51.1913 - =
+4 4 10 :: 7.080326 - 13.42198 - 19.11429 - 23.11087 - 27.47971 - 32.90585 - 37.30976 - 43.53024 - 46.97162 - 52.27621 - =
+5 5 10 :: 7.052768 - 13.01651 - 18.85617 - 23.53676 - 27.8429 - 32.8321 - 37.33378 - 43.54585 - 47.07009 - 52.591 - =
+6 6 10 :: 7.013545 - 13.13785 - 18.83953 - 23.44573 - 27.68976 - 32.52512 - 37.11867 - 43.4236 - 46.97893 - 52.21655 - =
+7 1 20 :: 6.314026 - 12.74428 - 17.77016 - 21.19089 - 25.36769 - 30.49655 - 35.44126 - 40.22015 - 43.50427 - 47.12211 - =
+8 2 20 :: 6.303559 - 12.58311 - 18.05956 - 21.61864 - 25.82557 - 30.58144 - 35.48874 - 40.40246 - 43.70299 - 47.62166 - =
+9 3 20 :: 6.901019 - 13.35773 - 18.9438 - 22.87244 - 27.1012 - 33.08099 - 37.43933 - 42.42096 - 45.75516 - 50.35949 - =
+10 4 20 :: 6.91851 - 12.93328 - 17.82584 - 21.89916 - 26.2218 - 31.66961 - 36.13376 - 42.40874 - 45.83335 - 51.13024 - =
+11 5 20 :: 7.041951 - 13.04902 - 17.8468 - 21.72146 - 26.01631 - 31.15045 - 35.61594 - 41.87252 - 45.35294 - 50.70202 - =
+12 6 20 :: 6.770036 - 13.85059 - 18.83795 - 23.31726 - 27.59921 - 32.95463 - 37.50963 - 43.09793 - 46.71975 - 51.94823 - =
+13 1 40 :: 6.488418 - 12.90821 - 17.97036 - 21.39281 - 25.54463 - 30.73847 - 35.67295 - 40.46145 - 43.76503 - 47.41664 - =
+14 2 40 :: 6.423124 - 12.89289 - 18.37498 - 21.7108 - 25.92301 - 31.0035 - 35.75735 - 40.89556 - 44.2196 - 47.86101 - =
+15 3 40 :: 7.184298 - 13.67339 - 19.25253 - 22.48901 - 26.89287 - 32.61111 - 37.08763 - 43.40916 - 46.78119 - 51.87149 - =
+16 4 40 :: 7.169199 - 13.10334 - 18.05964 - 22.15771 - 26.49903 - 31.73188 - 36.07456 - 41.74347 - 45.12809 - 50.26489 - =
+17 5 40 :: 7.005105 - 13.14947 - 18.22677 - 22.69788 - 26.8298 - 31.80121 - 36.37527 - 41.243 - 44.75486 - 48.37145 - =
+18 6 40 :: 7.126544 - 13.27429 - 18.34227 - 23.11575 - 27.30831 - 31.95898 - 36.68261 - 42.85347 - 46.40698 - 51.83376 - =
+
+
+Best c = 7 with 1 20 
+1:: 1 XXX 0 / 
+For seedno 2015 mclust finished ( 1 )  Best bic groups are:  1 
+1
+Error in matrix(NA, k * (k + 1)/2 + 1, L) : 
+  invalid 'ncol' value (too large or NA)
+Calls: MPDPM -> matrix
+Execution halted

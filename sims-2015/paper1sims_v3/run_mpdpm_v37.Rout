@@ -1,0 +1,579 @@
+
+R version 3.1.2 (2014-10-31) -- "Pumpkin Helmet"
+Copyright (C) 2014 The R Foundation for Statistical Computing
+Platform: x86_64-apple-darwin13.4.0 (64-bit)
+
+R is free software and comes with ABSOLUTELY NO WARRANTY.
+You are welcome to redistribute it under certain conditions.
+Type 'license()' or 'licence()' for distribution details.
+
+  Natural language support but running in an English locale
+
+R is a collaborative project with many contributors.
+Type 'contributors()' for more information and
+'citation()' on how to cite R or R packages in publications.
+
+Type 'demo()' for some demos, 'help()' for on-line help, or
+'help.start()' for an HTML browser interface to help.
+Type 'q()' to quit R.
+
+[Previously saved workspace restored]
+
+> ## Final KMix p=6 simulations.
+> ##
+> setwd("/Users/clanker/Documents/Archive13/research/final/paper1sims_v3")
+> source("kmixfun_v34.R")
+Package 'mclust' version 4.3
+Loading required package: MASS
+> source("otherfun.R")
+Loading required package: class
+
+Attaching package: ‘class’
+
+The following objects are masked from ‘package:FNN’:
+
+    knn, knn.cv
+
+Loaded mda 0.4-4
+
+randomForest 4.6-10
+Type rfNews() to see new features/changes/bug fixes.
+Loading required package: survival
+Loading required package: splines
+Loading required package: lattice
+Loading required package: parallel
+Loaded gbm 2.1
+> 
+> library(parallel)
+> sodir <- "code/"
+> 
+> ## run.testcases <- function(Xdim, seedno){
+> for (seedno in 1:10){
++     for (Xdim in c(16)){
++         for (caseno in c(1:2)){
++ 
++             X <- datagen_v37.fun(Xdim=Xdim, caseno=caseno, seedno=seedno)
++             train <-  X$tr
++             test <-  X$te
++             cat("For ",Xdim,"/",caseno,"/",seedno,": dimension of train is:",
++                 dim(train),", and test is:",dim(test),"\n")
++ 
++             ## ## this saves the first rows of the test cases, to ensure the EM results are the same
++             ## write.table(matrix(c(Xdim,caseno,seedno,as.double(train[1,])),nrow=1),
++             ##             file="runv3_tr1.csv",sep=',',append=TRUE,row.names=F,col.names=F)
++             ## write.table(matrix(c(Xdim,caseno,seedno,as.double(test[1,])),nrow=1),
++             ##             file="runv3_te1.csv",sep=',',append=TRUE,row.names=F,col.names=F)
++ 
++             set.seed(2015)
++             totaltime1 <- system.time({
++                 myprior <- run.mclust_v2(train, sampsize=2000, seedno=seedno, cmax=30, printlevel=2)
++                 ##        opt.beta <- 1/find.alpha(myprior$prob)
++                 ## removed opt.beta so reduce parameterization.
++                 opt.beta=1
++             })
++             totaltime1 <- as.double(totaltime1[1])
++ 
++             Burn=2500; J=1000; Thin=5
++             if (caseno %% 2 == 1){
++                 Burn=5000; Thin=10
++             }
++             
++             set.seed(2015)
++             totaltime2 <- system.time({
++                 pred.kmix <- MPDPM(X=train, S=myprior$mat, wl=myprior$wt, n=40, Burn=Burn, J=J, Thin=Thin,
++                                    printlevel=2, iterprint=25000, a=1, b=opt.beta,
++                                    seed=paste("seed",Xdim,caseno,seedno,sep=""), so.dir=sodir,
++                                    Xtest=cbind(NA, test[,-1]), yind=1, out.type=4)
++             })
++             totaltime2 <- as.double(totaltime2[1])
++             err1 <- sq.err(pred.kmix,y=test[,1],printout=F)
++             cat("     +=+",Xdim,"+",caseno,"+  KMix finished for seedno",seedno,": error ",round(err1,5),
++                 ":: in",totaltime1+totaltime2,"sec...\n")
++ 
++             Burn=5000
++             if (caseno %% 2 == 1){
++                 Burn=10000
++             }
++             set.seed(2015)
++             totaltime3 <- system.time({
++                 pred.bmix <- BMix(X=train, S=myprior$mat, wl=myprior$wt, n=40, Burn=Burn, J=J, Thin=Thin,
++                                   printlevel=2, iterprint=25000, a=1, b=opt.beta,
++                                   seed=paste("seed",seedno,sep=""), so.dir=sodir,
++                                   Xtest=cbind(NA, test[,-1]), yind=1, out.type=4)
++             })
++             totaltime3 <- as.double(totaltime3[1])
++             err2 <- sq.err(pred.bmix,y=test[,1],printout=F)
++             cat("     +=+",Xdim,"+",caseno,"+  BMix finished for seedno",seedno,"::::::: error ",round(err2,5),
++                 " (",round(err1/err2,3),") :: in",totaltime3,"sec...\n")
++ 
++             set.seed(2015)
++ 
++             totaltime4 <- system.time({
++                 pred.knn <- getpred.knn(train, test, yind=1)
++             })
++             totaltime4 <- as.double(totaltime4[1])
++             err3 <- sq.err(pred.knn$pred,y=test[,1],printout=F)
++             cat("     +=+",Xdim,"+",caseno,"+  kNN finished for seedno",seedno,"::::::: error ",round(err3,5),
++                 " (",round(err1/err3,3),") :: in",totaltime4,"sec...\n")
++ 
++             cat(" #####################################################################################\n")
++             cat(" ===== ",Xdim,"",caseno,"",seedno,":: errors ::",round(err1,5),
++                 round(err2,5),round(err3,5)," :: ",round(err1/err2,4),round(err1/err3,4)," =====\n")
++             cat(" #####################################################################################\n")
++ 
++             write.table(matrix(c(Xdim, caseno, seedno, opt.beta, err1, err2, err3, totaltime1,
++                                  sum((test[,1]-mean(test[,1]))^2), sum((train[,1]-mean(train[,1]))^2),
++                                  totaltime1+totaltime2, totaltime3, totaltime4,
++                                  myprior$rl[1:8], err1/err2), nrow=1),
++                         file="results_v36.csv",sep=',',append=TRUE,row.names=F,col.names=F)
++         }
++         ## return(NULL)
++     }
++ 
++ 
++ }
+For  16 / 1 / 1 : dimension of train is: 684 17 , and test is: 5000 17 
+30:: 1 XXI 0 / 2 EVI 44.6 / 3 VEI 106.4 / 4 VEI 98.8 / 5 VEI 79.2 / 6 VEI 29.6 / 7 VEI -40.1 / 8 VEI -98.9 / 9 VEI -172.7 / 10 VEI -214 / 11 VEI -290.3 / 12 VEI -352.9 / 
+For seedno 1 mclust finished ( 12 )  Best bic groups are:  3 4 5 2 6 1 7 8 
+
+K-Mix program input: N=684 (Ncomplete=684, Nincomplete=0), d=17-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=19.  Read (SIGMA_l,w_l) for l=1..78.  Seed=seed1611
+    With Burn=5000, Thin=10, and Samples=1000, there will 15000 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 16 + 1 +  KMix finished for seedno 1 : error  0.88269 :: in 409.157 sec...
+
+B-Mix program input: N=684 (Ncomplete=684, Nincomplete=0), d=17-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=19.  Read (SIGMA_l,w_l) for l=1..1.  Seed=seed1
+    With Burn=10000, Thin=10, and Samples=1000, there will 20000 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 16 + 1 +  BMix finished for seedno 1 ::::::: error  0.9253  ( 0.954 ) :: in 434.651 sec...
+ kNN: initial k = 35 ... with best k = 35  ( 25 -- 45 )
+     +=+ 16 + 1 +  kNN finished for seedno 1 ::::::: error  0.90245  ( 0.978 ) :: in 2.682 sec...
+ #####################################################################################
+ =====  16  1  1 :: errors :: 0.88269 0.9253 0.90245  ::  0.9539 0.9781  =====
+ #####################################################################################
+For  16 / 2 / 1 : dimension of train is: 2736 17 , and test is: 5000 17 
+30:: 1 XXX 0 / 2 VVI -293.4 / 3 VEI -20 / 4 VEI 448.8 / 5 VEI 708.8 / 6 VEI 568.3 / 7 VEI 497.7 / 8 VEI 546.2 / 9 VEI 509.7 / 10 VEI 504 / 11 VEI 625.8 / 12 VEI 689.5 / 13 VEI 481.9 / 14 VEI 319.8 / 15 VEI 627.8 / 16 VEI 245.7 / 17 VEI 271.7 / 18 VEI 141.7 / 19 VEI 207.7 / 20 VEI -54.7 / 
+For seedno 1 mclust finished ( 20 )  Best bic groups are:  5 12 15 11 6 8 9 10 
+
+K-Mix program input: N=2736 (Ncomplete=2736, Nincomplete=0), d=17-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=19.  Read (SIGMA_l,w_l) for l=1..210.  Seed=seed1621
+    With Burn=2500, Thin=5, and Samples=1000, there will 7500 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 16 + 2 +  KMix finished for seedno 1 : error  0.78633 :: in 891.825 sec...
+
+B-Mix program input: N=2736 (Ncomplete=2736, Nincomplete=0), d=17-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=19.  Read (SIGMA_l,w_l) for l=1..1.  Seed=seed1
+    With Burn=5000, Thin=5, and Samples=1000, there will 10000 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 16 + 2 +  BMix finished for seedno 1 ::::::: error  0.86111  ( 0.913 ) :: in 565.081 sec...
+ kNN: initial k = 45 ... with best k = 46  ( 35 -- 55 )
+     +=+ 16 + 2 +  kNN finished for seedno 1 ::::::: error  0.85541  ( 0.919 ) :: in 35.19 sec...
+ #####################################################################################
+ =====  16  2  1 :: errors :: 0.78633 0.86111 0.85541  ::  0.9132 0.9192  =====
+ #####################################################################################
+For  16 / 1 / 2 : dimension of train is: 684 17 , and test is: 5000 17 
+30:: 1 XXI 0 / 2 VEI 48.3 / 3 VEI 92.5 / 4 VEI 88.9 / 5 VEI 29.6 / 6 VEI -10.3 / 7 VEI -52.5 / 8 VEI -128.7 / 9 VEI -166 / 10 VEI -232.3 / 11 VEI -287.8 / 12 VEI -361.3 / 
+For seedno 2 mclust finished ( 12 )  Best bic groups are:  3 4 2 5 1 6 7 8 
+
+K-Mix program input: N=684 (Ncomplete=684, Nincomplete=0), d=17-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=19.  Read (SIGMA_l,w_l) for l=1..78.  Seed=seed1612
+    With Burn=5000, Thin=10, and Samples=1000, there will 15000 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 16 + 1 +  KMix finished for seedno 2 : error  0.81634 :: in 437.814 sec...
+
+B-Mix program input: N=684 (Ncomplete=684, Nincomplete=0), d=17-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=19.  Read (SIGMA_l,w_l) for l=1..1.  Seed=seed2
+    With Burn=10000, Thin=10, and Samples=1000, there will 20000 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 16 + 1 +  BMix finished for seedno 2 ::::::: error  0.90667  ( 0.9 ) :: in 438.793 sec...
+ kNN: initial k = 15 ... with best k = 17  ( 5 -- 25 )
+     +=+ 16 + 1 +  kNN finished for seedno 2 ::::::: error  0.89075  ( 0.916 ) :: in 2.676 sec...
+ #####################################################################################
+ =====  16  1  2 :: errors :: 0.81634 0.90667 0.89075  ::  0.9004 0.9165  =====
+ #####################################################################################
+For  16 / 2 / 2 : dimension of train is: 2736 17 , and test is: 5000 17 
+30:: 1 XXX 0 / 2 EEV -70.5 / 3 VEI -67.3 / 4 VEI 278.1 / 5 VEI 399.4 / 6 VEI 267.6 / 7 VEI 667.2 / 8 VEI 493.3 / 9 VEI 622.5 / 10 VEI 469.5 / 11 VEI 319.2 / 12 VEI 376.3 / 13 VEI 509.7 / 14 VEI 137.9 / 15 VEI 439.5 / 16 VEI 235.3 / 17 VEI 231.4 / 18 VEI -98.5 / 
+For seedno 2 mclust finished ( 18 )  Best bic groups are:  7 9 13 8 10 15 5 12 
+
+K-Mix program input: N=2736 (Ncomplete=2736, Nincomplete=0), d=17-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=19.  Read (SIGMA_l,w_l) for l=1..171.  Seed=seed1622
+    With Burn=2500, Thin=5, and Samples=1000, there will 7500 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 16 + 2 +  KMix finished for seedno 2 : error  0.75535 :: in 801.338 sec...
+
+B-Mix program input: N=2736 (Ncomplete=2736, Nincomplete=0), d=17-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=19.  Read (SIGMA_l,w_l) for l=1..1.  Seed=seed2
+    With Burn=5000, Thin=5, and Samples=1000, there will 10000 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 16 + 2 +  BMix finished for seedno 2 ::::::: error  0.81063  ( 0.932 ) :: in 562.231 sec...
+ kNN: initial k = 35 ... with best k = 28  ( 25 -- 45 )
+     +=+ 16 + 2 +  kNN finished for seedno 2 ::::::: error  0.82026  ( 0.921 ) :: in 34.834 sec...
+ #####################################################################################
+ =====  16  2  2 :: errors :: 0.75535 0.81063 0.82026  ::  0.9318 0.9209  =====
+ #####################################################################################
+For  16 / 1 / 3 : dimension of train is: 684 17 , and test is: 5000 17 
+30:: 1 XXI 0 / 2 VEI 84.9 / 3 VEI 73.6 / 4 VEI 69.1 / 5 VEI 30.9 / 6 VEI -26.1 / 7 VEI -46.9 / 8 VEI -96.2 / 9 VEI -131.9 / 10 VEI -189.5 / 11 VEI -292.1 / 12 VEI -359.2 / 
+For seedno 3 mclust finished ( 12 )  Best bic groups are:  2 3 4 5 1 6 7 8 
+
+K-Mix program input: N=684 (Ncomplete=684, Nincomplete=0), d=17-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=19.  Read (SIGMA_l,w_l) for l=1..78.  Seed=seed1613
+    With Burn=5000, Thin=10, and Samples=1000, there will 15000 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 16 + 1 +  KMix finished for seedno 3 : error  0.92425 :: in 428.808 sec...
+
+B-Mix program input: N=684 (Ncomplete=684, Nincomplete=0), d=17-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=19.  Read (SIGMA_l,w_l) for l=1..1.  Seed=seed3
+    With Burn=10000, Thin=10, and Samples=1000, there will 20000 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 16 + 1 +  BMix finished for seedno 3 ::::::: error  0.95481  ( 0.968 ) :: in 440.003 sec...
+ kNN: initial k = 35 ... with best k = 33  ( 25 -- 45 )
+     +=+ 16 + 1 +  kNN finished for seedno 3 ::::::: error  0.95548  ( 0.967 ) :: in 2.597 sec...
+ #####################################################################################
+ =====  16  1  3 :: errors :: 0.92425 0.95481 0.95548  ::  0.968 0.9673  =====
+ #####################################################################################
+For  16 / 2 / 3 : dimension of train is: 2736 17 , and test is: 5000 17 
+30:: 1 XXX 0 / 2 EEV -60.4 / 3 VEI -145 / 4 VEI 230.8 / 5 VEI 344.5 / 6 VEI 276.7 / 7 VEI 374 / 8 VEI 453.5 / 9 VEI 387.5 / 10 VEI 43.5 / 11 VEI 304.4 / 12 VEI 140 / 13 VEI 33.2 / 14 VEI -185.6 / 
+For seedno 3 mclust finished ( 14 )  Best bic groups are:  8 9 7 5 11 6 4 12 
+
+K-Mix program input: N=2736 (Ncomplete=2736, Nincomplete=0), d=17-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=19.  Read (SIGMA_l,w_l) for l=1..105.  Seed=seed1623
+    With Burn=2500, Thin=5, and Samples=1000, there will 7500 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 16 + 2 +  KMix finished for seedno 3 : error  0.82691 :: in 729.753 sec...
+
+B-Mix program input: N=2736 (Ncomplete=2736, Nincomplete=0), d=17-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=19.  Read (SIGMA_l,w_l) for l=1..1.  Seed=seed3
+    With Burn=5000, Thin=5, and Samples=1000, there will 10000 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 16 + 2 +  BMix finished for seedno 3 ::::::: error  0.89049  ( 0.929 ) :: in 563.136 sec...
+ kNN: initial k = 30 ... with best k = 26  ( 20 -- 40 )
+     +=+ 16 + 2 +  kNN finished for seedno 3 ::::::: error  0.9095  ( 0.909 ) :: in 35.877 sec...
+ #####################################################################################
+ =====  16  2  3 :: errors :: 0.82691 0.89049 0.9095  ::  0.9286 0.9092  =====
+ #####################################################################################
+For  16 / 1 / 4 : dimension of train is: 684 17 , and test is: 5000 17 
+30:: 1 XXI 0 / 2 VEI 61.7 / 3 VEI 114.2 / 4 VEI 72.9 / 5 VEI 39.9 / 6 VEI -18.2 / 7 VEI -40.5 / 8 VEI -95.1 / 9 VEI -162.4 / 10 VEI -204.1 / 11 VEI -281.2 / 12 VEI -366.7 / 
+For seedno 4 mclust finished ( 12 )  Best bic groups are:  3 4 2 5 1 6 7 8 
+
+K-Mix program input: N=684 (Ncomplete=684, Nincomplete=0), d=17-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=19.  Read (SIGMA_l,w_l) for l=1..78.  Seed=seed1614
+    With Burn=5000, Thin=10, and Samples=1000, there will 15000 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 16 + 1 +  KMix finished for seedno 4 : error  0.89138 :: in 403.24 sec...
+
+B-Mix program input: N=684 (Ncomplete=684, Nincomplete=0), d=17-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=19.  Read (SIGMA_l,w_l) for l=1..1.  Seed=seed4
+    With Burn=10000, Thin=10, and Samples=1000, there will 20000 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 16 + 1 +  BMix finished for seedno 4 ::::::: error  0.91586  ( 0.973 ) :: in 435.864 sec...
+ kNN: initial k = 70 ... with best k = 70  ( 60 -- 80 )
+     +=+ 16 + 1 +  kNN finished for seedno 4 ::::::: error  0.90967  ( 0.98 ) :: in 2.888 sec...
+ #####################################################################################
+ =====  16  1  4 :: errors :: 0.89138 0.91586 0.90967  ::  0.9733 0.9799  =====
+ #####################################################################################
+For  16 / 2 / 4 : dimension of train is: 2736 17 , and test is: 5000 17 
+30:: 1 XXX 0 / 2 VEI -431.7 / 3 VEI 94 / 4 VEI 136.5 / 5 VEI 113.5 / 6 VEI 314.3 / 7 VEI 289.7 / 8 VEI 198.6 / 9 VEI 472.7 / 10 VEI 285.5 / 11 VEI 89.2 / 12 VEI 281.3 / 13 VEI 180 / 14 VEI 356.7 / 15 VEI 328.9 / 16 VEI 196.2 / 17 VEI -436.9 / 
+For seedno 4 mclust finished ( 17 )  Best bic groups are:  9 14 15 6 7 10 12 8 
+
+K-Mix program input: N=2736 (Ncomplete=2736, Nincomplete=0), d=17-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=19.  Read (SIGMA_l,w_l) for l=1..153.  Seed=seed1624
+    With Burn=2500, Thin=5, and Samples=1000, there will 7500 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 16 + 2 +  KMix finished for seedno 4 : error  0.77453 :: in 813.625 sec...
+
+B-Mix program input: N=2736 (Ncomplete=2736, Nincomplete=0), d=17-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=19.  Read (SIGMA_l,w_l) for l=1..1.  Seed=seed4
+    With Burn=5000, Thin=5, and Samples=1000, there will 10000 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 16 + 2 +  BMix finished for seedno 4 ::::::: error  0.83396  ( 0.929 ) :: in 561.105 sec...
+ kNN: initial k = 35 ... with best k = 36  ( 25 -- 45 )
+     +=+ 16 + 2 +  kNN finished for seedno 4 ::::::: error  0.85409  ( 0.907 ) :: in 33.81 sec...
+ #####################################################################################
+ =====  16  2  4 :: errors :: 0.77453 0.83396 0.85409  ::  0.9287 0.9068  =====
+ #####################################################################################
+For  16 / 1 / 5 : dimension of train is: 684 17 , and test is: 5000 17 
+30:: 1 XXI 0 / 2 VEI 222.2 / 3 VEI 291.9 / 4 VEI 301.5 / 5 VEI 304.9 / 6 VEI 250.5 / 7 VEI 185.1 / 8 VEI 141.5 / 9 VEI 109 / 10 VEI 47 / 11 VEI -9.9 / 12 VEI -70.1 / 
+For seedno 5 mclust finished ( 12 )  Best bic groups are:  5 4 3 6 2 7 8 9 
+
+K-Mix program input: N=684 (Ncomplete=684, Nincomplete=0), d=17-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=19.  Read (SIGMA_l,w_l) for l=1..78.  Seed=seed1615
+    With Burn=5000, Thin=10, and Samples=1000, there will 15000 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 16 + 1 +  KMix finished for seedno 5 : error  0.95526 :: in 431.044 sec...
+
+B-Mix program input: N=684 (Ncomplete=684, Nincomplete=0), d=17-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=19.  Read (SIGMA_l,w_l) for l=1..1.  Seed=seed5
+    With Burn=10000, Thin=10, and Samples=1000, there will 20000 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 16 + 1 +  BMix finished for seedno 5 ::::::: error  0.98966  ( 0.965 ) :: in 435.809 sec...
+ kNN: initial k = 25 ... with best k = 26  ( 15 -- 35 )
+     +=+ 16 + 1 +  kNN finished for seedno 5 ::::::: error  0.95848  ( 0.997 ) :: in 2.58 sec...
+ #####################################################################################
+ =====  16  1  5 :: errors :: 0.95526 0.98966 0.95848  ::  0.9652 0.9966  =====
+ #####################################################################################
+For  16 / 2 / 5 : dimension of train is: 2736 17 , and test is: 5000 17 
+30:: 1 XXX 0 / 2 VVV 213.6 / 3 VEI 590.3 / 4 VEI 917.8 / 5 VEI 671 / 6 VEI 897.3 / 7 VEI 1005.6 / 8 VEI 866.3 / 9 VEI 884 / 10 VEI 982.6 / 11 VEI 1027.5 / 12 VEI 476.1 / 13 VEI 748 / 14 VEI 729.8 / 15 VEI 600.7 / 16 VEI 898.2 / 17 VEI 718.3 / 18 VEI 868.2 / 19 VEI 219.2 / 20 VEI 608.4 / 21 VEI 110.3 / 22 VEI 128.4 / 23 VEI 125.6 / 24 VEI 250.9 / 25 VEI -238 / 
+For seedno 5 mclust finished ( 25 )  Best bic groups are:  11 7 10 4 16 6 9 18 
+
+K-Mix program input: N=2736 (Ncomplete=2736, Nincomplete=0), d=17-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=19.  Read (SIGMA_l,w_l) for l=1..325.  Seed=seed1625
+    With Burn=2500, Thin=5, and Samples=1000, there will 7500 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 16 + 2 +  KMix finished for seedno 5 : error  0.88539 :: in 1055.465 sec...
+
+B-Mix program input: N=2736 (Ncomplete=2736, Nincomplete=0), d=17-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=19.  Read (SIGMA_l,w_l) for l=1..1.  Seed=seed5
+    With Burn=5000, Thin=5, and Samples=1000, there will 10000 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 16 + 2 +  BMix finished for seedno 5 ::::::: error  0.9395  ( 0.942 ) :: in 567.961 sec...
+ kNN: initial k = 45 ... with best k = 41  ( 35 -- 55 )
+     +=+ 16 + 2 +  kNN finished for seedno 5 ::::::: error  0.92593  ( 0.956 ) :: in 34.873 sec...
+ #####################################################################################
+ =====  16  2  5 :: errors :: 0.88539 0.9395 0.92593  ::  0.9424 0.9562  =====
+ #####################################################################################
+For  16 / 1 / 6 : dimension of train is: 684 17 , and test is: 5000 17 
+30:: 1 XXI 0 / 2 VEI 111.1 / 3 VEI 68.7 / 4 VEI 72.7 / 5 VEI 62 / 6 VEI 32.8 / 7 VEI -13.5 / 8 VEI -69.1 / 9 VEI -127.9 / 10 VEI -173.5 / 11 VEI -200.4 / 12 VEI -291.6 / 
+For seedno 6 mclust finished ( 12 )  Best bic groups are:  2 4 3 5 6 1 7 8 
+
+K-Mix program input: N=684 (Ncomplete=684, Nincomplete=0), d=17-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=19.  Read (SIGMA_l,w_l) for l=1..78.  Seed=seed1616
+    With Burn=5000, Thin=10, and Samples=1000, there will 15000 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 16 + 1 +  KMix finished for seedno 6 : error  0.91678 :: in 426.772 sec...
+
+B-Mix program input: N=684 (Ncomplete=684, Nincomplete=0), d=17-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=19.  Read (SIGMA_l,w_l) for l=1..1.  Seed=seed6
+    With Burn=10000, Thin=10, and Samples=1000, there will 20000 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 16 + 1 +  BMix finished for seedno 6 ::::::: error  1.02294  ( 0.896 ) :: in 435.847 sec...
+ kNN: initial k = 30 ... with best k = 30  ( 20 -- 40 )
+     +=+ 16 + 1 +  kNN finished for seedno 6 ::::::: error  0.91724  ( 1 ) :: in 2.641 sec...
+ #####################################################################################
+ =====  16  1  6 :: errors :: 0.91678 1.02294 0.91724  ::  0.8962 0.9995  =====
+ #####################################################################################
+For  16 / 2 / 6 : dimension of train is: 2736 17 , and test is: 5000 17 
+30:: 1 XXX 0 / 2 VVI 216.5 / 3 VVI 308.8 / 4 VEI 226 / 5 VEI 690.1 / 6 VEI 498.6 / 7 VEI 251.3 / 8 VEI 669.4 / 9 VEI 591.3 / 10 VEI 667.7 / 11 VEI 719.4 / 12 VEI 573.5 / 13 VEI 547.4 / 14 VEI 629.9 / 15 VEI 88.6 / 16 VEI 173.1 / 17 VEI 36.3 / 18 VEI 305.1 / 19 VEI 304.3 / 20 VEI -36.9 / 
+For seedno 6 mclust finished ( 20 )  Best bic groups are:  11 5 8 10 14 9 12 13 
+
+K-Mix program input: N=2736 (Ncomplete=2736, Nincomplete=0), d=17-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=19.  Read (SIGMA_l,w_l) for l=1..210.  Seed=seed1626
+    With Burn=2500, Thin=5, and Samples=1000, there will 7500 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 16 + 2 +  KMix finished for seedno 6 : error  0.79712 :: in 887.609 sec...
+
+B-Mix program input: N=2736 (Ncomplete=2736, Nincomplete=0), d=17-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=19.  Read (SIGMA_l,w_l) for l=1..1.  Seed=seed6
+    With Burn=5000, Thin=5, and Samples=1000, there will 10000 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 16 + 2 +  BMix finished for seedno 6 ::::::: error  0.90023  ( 0.885 ) :: in 563.832 sec...
+ kNN: initial k = 30 ... with best k = 29  ( 20 -- 40 )
+     +=+ 16 + 2 +  kNN finished for seedno 6 ::::::: error  0.88881  ( 0.897 ) :: in 35.229 sec...
+ #####################################################################################
+ =====  16  2  6 :: errors :: 0.79712 0.90023 0.88881  ::  0.8855 0.8968  =====
+ #####################################################################################
+For  16 / 1 / 7 : dimension of train is: 684 17 , and test is: 5000 17 
+30:: 1 XXI 0 / 2 VEI 60 / 3 VEI 50.8 / 4 VEI 62.7 / 5 VEI 33.6 / 6 VEI -25.9 / 7 VEI -92.1 / 8 VEI -155.7 / 9 VEI -200.4 / 10 VEI -265.8 / 11 VEI -333.3 / 12 VEI -416 / 
+For seedno 7 mclust finished ( 12 )  Best bic groups are:  4 2 3 5 1 6 7 8 
+
+K-Mix program input: N=684 (Ncomplete=684, Nincomplete=0), d=17-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=19.  Read (SIGMA_l,w_l) for l=1..78.  Seed=seed1617
+    With Burn=5000, Thin=10, and Samples=1000, there will 15000 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 16 + 1 +  KMix finished for seedno 7 : error  0.98277 :: in 394.777 sec...
+
+B-Mix program input: N=684 (Ncomplete=684, Nincomplete=0), d=17-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=19.  Read (SIGMA_l,w_l) for l=1..1.  Seed=seed7
+    With Burn=10000, Thin=10, and Samples=1000, there will 20000 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 16 + 1 +  BMix finished for seedno 7 ::::::: error  0.99763  ( 0.985 ) :: in 441.094 sec...
+ kNN: initial k = 85 ... with best k = 86  ( 75 -- 95 )
+     +=+ 16 + 1 +  kNN finished for seedno 7 ::::::: error  0.97053  ( 1.013 ) :: in 3.035 sec...
+ #####################################################################################
+ =====  16  1  7 :: errors :: 0.98277 0.99763 0.97053  ::  0.9851 1.0126  =====
+ #####################################################################################
+For  16 / 2 / 7 : dimension of train is: 2736 17 , and test is: 5000 17 
+30:: 1 XXX 0 / 2 EEV -121.5 / 3 VEI 33.2 / 4 VEI 1.5 / 5 VEI 313.7 / 6 VEI 348.7 / 7 VEI 296.6 / 8 VEI 318.3 / 9 VEI 493.7 / 10 VEI 316.3 / 11 VEI 250.8 / 12 VEI 243.7 / 13 VEI 94.4 / 14 VEI -199.5 / 
+For seedno 7 mclust finished ( 14 )  Best bic groups are:  9 6 8 10 5 7 11 12 
+
+K-Mix program input: N=2736 (Ncomplete=2736, Nincomplete=0), d=17-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=19.  Read (SIGMA_l,w_l) for l=1..105.  Seed=seed1627
+    With Burn=2500, Thin=5, and Samples=1000, there will 7500 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 16 + 2 +  KMix finished for seedno 7 : error  0.86517 :: in 704.262 sec...
+
+B-Mix program input: N=2736 (Ncomplete=2736, Nincomplete=0), d=17-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=19.  Read (SIGMA_l,w_l) for l=1..1.  Seed=seed7
+    With Burn=5000, Thin=5, and Samples=1000, there will 10000 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 16 + 2 +  BMix finished for seedno 7 ::::::: error  0.92744  ( 0.933 ) :: in 562.421 sec...
+ kNN: initial k = 25 ... with best k = 31  ( 15 -- 35 )
+     +=+ 16 + 2 +  kNN finished for seedno 7 ::::::: error  0.93816  ( 0.922 ) :: in 34.941 sec...
+ #####################################################################################
+ =====  16  2  7 :: errors :: 0.86517 0.92744 0.93816  ::  0.9329 0.9222  =====
+ #####################################################################################
+For  16 / 1 / 8 : dimension of train is: 684 17 , and test is: 5000 17 
+30:: 1 XXI 0 / 2 VEI 106.8 / 3 VEI 139.2 / 4 VEI 74.1 / 5 VEI 47 / 6 VEI 13.5 / 7 VEI -23.3 / 8 VEI -77 / 9 VEI -126.1 / 10 VEI -194.9 / 11 VEI -254.5 / 12 VEI -336.7 / 
+For seedno 8 mclust finished ( 12 )  Best bic groups are:  3 2 4 5 6 1 7 8 
+
+K-Mix program input: N=684 (Ncomplete=684, Nincomplete=0), d=17-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=19.  Read (SIGMA_l,w_l) for l=1..78.  Seed=seed1618
+    With Burn=5000, Thin=10, and Samples=1000, there will 15000 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 16 + 1 +  KMix finished for seedno 8 : error  0.91903 :: in 434.326 sec...
+
+B-Mix program input: N=684 (Ncomplete=684, Nincomplete=0), d=17-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=19.  Read (SIGMA_l,w_l) for l=1..1.  Seed=seed8
+    With Burn=10000, Thin=10, and Samples=1000, there will 20000 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 16 + 1 +  BMix finished for seedno 8 ::::::: error  0.96515  ( 0.952 ) :: in 435.589 sec...
+ kNN: initial k = 15 ... with best k = 15  ( 5 -- 25 )
+     +=+ 16 + 1 +  kNN finished for seedno 8 ::::::: error  0.90475  ( 1.016 ) :: in 2.543 sec...
+ #####################################################################################
+ =====  16  1  8 :: errors :: 0.91903 0.96515 0.90475  ::  0.9522 1.0158  =====
+ #####################################################################################
+For  16 / 2 / 8 : dimension of train is: 2736 17 , and test is: 5000 17 
+30:: 1 XXX 0 / 2 VEI 28.6 / 3 VEI 713.1 / 4 VEI 725.3 / 5 VEI 667 / 6 VEI 875.3 / 7 VEI 895 / 8 VEI 617.1 / 9 VEI 649.8 / 10 VEI 483 / 11 VEI 795.5 / 12 VEI 848.4 / 13 VEI 689 / 14 VEI 601 / 15 VEI 752 / 16 VEI 342.3 / 17 VEI 226.6 / 18 VEI 505.7 / 19 VEI 168.1 / 20 VEI 287.7 / 21 VEI 524 / 22 VEI -159.2 / 
+For seedno 8 mclust finished ( 22 )  Best bic groups are:  7 6 12 11 15 4 3 13 
+
+K-Mix program input: N=2736 (Ncomplete=2736, Nincomplete=0), d=17-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=19.  Read (SIGMA_l,w_l) for l=1..253.  Seed=seed1628
+    With Burn=2500, Thin=5, and Samples=1000, there will 7500 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 16 + 2 +  KMix finished for seedno 8 : error  0.75709 :: in 954.179 sec...
+
+B-Mix program input: N=2736 (Ncomplete=2736, Nincomplete=0), d=17-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=19.  Read (SIGMA_l,w_l) for l=1..1.  Seed=seed8
+    With Burn=5000, Thin=5, and Samples=1000, there will 10000 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 16 + 2 +  BMix finished for seedno 8 ::::::: error  0.83697  ( 0.905 ) :: in 566.047 sec...
+ kNN: initial k = 30 ... with best k = 29  ( 20 -- 40 )
+     +=+ 16 + 2 +  kNN finished for seedno 8 ::::::: error  0.85284  ( 0.888 ) :: in 33.519 sec...
+ #####################################################################################
+ =====  16  2  8 :: errors :: 0.75709 0.83697 0.85284  ::  0.9046 0.8877  =====
+ #####################################################################################
+For  16 / 1 / 9 : dimension of train is: 684 17 , and test is: 5000 17 
+30:: 1 XXI 0 / 2 VEI 140.8 / 3 VEI 97.5 / 4 VEI 109.8 / 5 VEI 71.5 / 6 VEI 3.1 / 7 VEI -4.9 / 8 VEI -91.5 / 9 VEI -125.6 / 10 VEI -187.5 / 11 VEI -263.6 / 12 VEI -328.3 / 
+For seedno 9 mclust finished ( 12 )  Best bic groups are:  2 4 3 5 6 1 7 8 
+
+K-Mix program input: N=684 (Ncomplete=684, Nincomplete=0), d=17-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=19.  Read (SIGMA_l,w_l) for l=1..78.  Seed=seed1619
+    With Burn=5000, Thin=10, and Samples=1000, there will 15000 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 16 + 1 +  KMix finished for seedno 9 : error  0.91185 :: in 406.595 sec...
+
+B-Mix program input: N=684 (Ncomplete=684, Nincomplete=0), d=17-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=19.  Read (SIGMA_l,w_l) for l=1..1.  Seed=seed9
+    With Burn=10000, Thin=10, and Samples=1000, there will 20000 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 16 + 1 +  BMix finished for seedno 9 ::::::: error  0.95388  ( 0.956 ) :: in 440.061 sec...
+ kNN: initial k = 45 ... with best k = 41  ( 35 -- 55 )
+     +=+ 16 + 1 +  kNN finished for seedno 9 ::::::: error  0.91714  ( 0.994 ) :: in 2.765 sec...
+ #####################################################################################
+ =====  16  1  9 :: errors :: 0.91185 0.95388 0.91714  ::  0.9559 0.9942  =====
+ #####################################################################################
+For  16 / 2 / 9 : dimension of train is: 2736 17 , and test is: 5000 17 
+30:: 1 XXX 0 / 2 VEV -6.3 / 3 VEI 35.1 / 4 VEI 354.6 / 5 VEI 308.8 / 6 VEI 457.1 / 7 VEI 290.9 / 8 VEI 523 / 9 VEI 453.6 / 10 VEI 404.8 / 11 VEI 572.6 / 12 VEI 135.5 / 13 VEI 136.4 / 14 VEI 97.9 / 15 VEI 233.1 / 16 VEI 101.9 / 17 VEI -66.8 / 
+For seedno 9 mclust finished ( 17 )  Best bic groups are:  11 8 6 9 10 4 5 7 
+
+K-Mix program input: N=2736 (Ncomplete=2736, Nincomplete=0), d=17-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=19.  Read (SIGMA_l,w_l) for l=1..153.  Seed=seed1629
+    With Burn=2500, Thin=5, and Samples=1000, there will 7500 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 16 + 2 +  KMix finished for seedno 9 : error  0.804 :: in 782.034 sec...
+
+B-Mix program input: N=2736 (Ncomplete=2736, Nincomplete=0), d=17-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=19.  Read (SIGMA_l,w_l) for l=1..1.  Seed=seed9
+    With Burn=5000, Thin=5, and Samples=1000, there will 10000 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 16 + 2 +  BMix finished for seedno 9 ::::::: error  0.89052  ( 0.903 ) :: in 566.055 sec...
+ kNN: initial k = 55 ... with best k = 46  ( 45 -- 65 )
+     +=+ 16 + 2 +  kNN finished for seedno 9 ::::::: error  0.88099  ( 0.913 ) :: in 35.594 sec...
+ #####################################################################################
+ =====  16  2  9 :: errors :: 0.804 0.89052 0.88099  ::  0.9028 0.9126  =====
+ #####################################################################################
+For  16 / 1 / 10 : dimension of train is: 684 17 , and test is: 5000 17 
+30:: 1 XXI 0 / 2 VEI 116.1 / 3 VEI 93.9 / 4 VEI 85.4 / 5 VEI 67.2 / 6 VEI 16.1 / 7 VEI -54.9 / 8 VEI -87 / 9 VEI -127.3 / 10 VEI -191.2 / 11 VEI -283.9 / 12 VEI -342.6 / 
+For seedno 10 mclust finished ( 12 )  Best bic groups are:  2 3 4 5 6 1 7 8 
+
+K-Mix program input: N=684 (Ncomplete=684, Nincomplete=0), d=17-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=19.  Read (SIGMA_l,w_l) for l=1..78.  Seed=seed16110
+    With Burn=5000, Thin=10, and Samples=1000, there will 15000 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 16 + 1 +  KMix finished for seedno 10 : error  0.9265 :: in 408.379 sec...
+
+B-Mix program input: N=684 (Ncomplete=684, Nincomplete=0), d=17-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=19.  Read (SIGMA_l,w_l) for l=1..1.  Seed=seed10
+    With Burn=10000, Thin=10, and Samples=1000, there will 20000 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 16 + 1 +  BMix finished for seedno 10 ::::::: error  0.94015  ( 0.985 ) :: in 431.979 sec...
+ kNN: initial k = 20 ... with best k = 27  ( 10 -- 30 )
+     +=+ 16 + 1 +  kNN finished for seedno 10 ::::::: error  0.92838  ( 0.998 ) :: in 2.533 sec...
+ #####################################################################################
+ =====  16  1  10 :: errors :: 0.9265 0.94015 0.92838  ::  0.9855 0.998  =====
+ #####################################################################################
+For  16 / 2 / 10 : dimension of train is: 2736 17 , and test is: 5000 17 
+30:: 1 XXX 0 / 2 VVV -77.5 / 3 VEI 18.7 / 4 VEI 355 / 5 VEI 323.6 / 6 VEI 287.3 / 7 VEI 406.3 / 8 VEI 526.8 / 9 VEI 922.1 / 10 VEI 633.1 / 11 VEI 409.2 / 12 VEI 663.5 / 13 VEI 444.8 / 14 VEI 402.8 / 15 VEI 725.6 / 16 VEI 193.6 / 17 VEI -15.8 / 
+For seedno 10 mclust finished ( 17 )  Best bic groups are:  9 15 12 10 8 13 11 7 
+
+K-Mix program input: N=2736 (Ncomplete=2736, Nincomplete=0), d=17-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=19.  Read (SIGMA_l,w_l) for l=1..153.  Seed=seed16210
+    With Burn=2500, Thin=5, and Samples=1000, there will 7500 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 16 + 2 +  KMix finished for seedno 10 : error  0.83321 :: in 787.749 sec...
+
+B-Mix program input: N=2736 (Ncomplete=2736, Nincomplete=0), d=17-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=19.  Read (SIGMA_l,w_l) for l=1..1.  Seed=seed10
+    With Burn=5000, Thin=5, and Samples=1000, there will 10000 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 16 + 2 +  BMix finished for seedno 10 ::::::: error  0.88571  ( 0.941 ) :: in 569.242 sec...
+ kNN: initial k = 50 ... with best k = 41  ( 40 -- 60 )
+     +=+ 16 + 2 +  kNN finished for seedno 10 ::::::: error  0.89132  ( 0.935 ) :: in 35.333 sec...
+ #####################################################################################
+ =====  16  2  10 :: errors :: 0.83321 0.88571 0.89132  ::  0.9407 0.9348  =====
+ #####################################################################################
+> ## out <- mclapply(1:25, function(i){run.testcases(Xdim=6, seedno=i)},mc.cores=5)
+> 
+> proc.time()
+     user    system   elapsed 
+22988.112  2363.858 26473.773 

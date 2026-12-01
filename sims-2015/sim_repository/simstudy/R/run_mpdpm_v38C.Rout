@@ -1,0 +1,165 @@
+
+R version 3.1.2 (2014-10-31) -- "Pumpkin Helmet"
+Copyright (C) 2014 The R Foundation for Statistical Computing
+Platform: x86_64-apple-darwin13.4.0 (64-bit)
+
+R is free software and comes with ABSOLUTELY NO WARRANTY.
+You are welcome to redistribute it under certain conditions.
+Type 'license()' or 'licence()' for distribution details.
+
+  Natural language support but running in an English locale
+
+R is a collaborative project with many contributors.
+Type 'contributors()' for more information and
+'citation()' on how to cite R or R packages in publications.
+
+Type 'demo()' for some demos, 'help()' for on-line help, or
+'help.start()' for an HTML browser interface to help.
+Type 'q()' to quit R.
+
+[Previously saved workspace restored]
+
+> ## Final KMix p=6 simulations.
+> ##
+> setwd("/Users/clanker/Documents/Archive13/research/final/paper1sims_v3")
+> source("kmixfun_v34.R")
+Package 'mclust' version 4.3
+Loading required package: MASS
+> source("otherfun.R")
+Loading required package: class
+
+Attaching package: ‘class’
+
+The following objects are masked from ‘package:FNN’:
+
+    knn, knn.cv
+
+Loaded mda 0.4-4
+
+randomForest 4.6-10
+Type rfNews() to see new features/changes/bug fixes.
+Loading required package: survival
+Loading required package: splines
+Loading required package: lattice
+Loading required package: parallel
+Loaded gbm 2.1
+> 
+> library(parallel)
+> sodir <- "code/"
+> 
+> ## run.testcases <- function(Xdim, seedno){
+> ## for (Xdim in 8){
+> ##     for (seedno in 1:25){
+> ##         for (caseno in 1:10){
+> for (Xdim in 8){
++     for (seedno in 25){
++         for (caseno in 10){
++ 
++             thisdir <- paste('tc_v3/tc',Xdim,'_',caseno,'/',sep='')
++ 
++             ## X <- datagen_v3.fun(Xdim=Xdim, caseno=caseno, seedno=seedno)
++             train <-  read.table(file=paste(thisdir,"train",seedno,".csv",sep=''),
++                                  header=F, sep=',')
++             test <-  read.table(file=paste(thisdir,"test",seedno,".csv",sep=''),
++                                 header=F, sep=',')
++             cat("For ",Xdim,"/",caseno,"/",seedno,": dimension of train is:",
++                 dim(train),", and test is:",dim(test),"\n")
++ 
++             ## ## this saves the first rows of the test cases, to ensure the EM results are the same
++             ## write.table(matrix(c(Xdim,caseno,seedno,as.double(train[1,])),nrow=1),
++             ##             file="runv3_tr1.csv",sep=',',append=TRUE,row.names=F,col.names=F)
++             ## write.table(matrix(c(Xdim,caseno,seedno,as.double(test[1,])),nrow=1),
++             ##             file="runv3_te1.csv",sep=',',append=TRUE,row.names=F,col.names=F)
++ 
++             set.seed(2015)
++             totaltime1 <- system.time({
++                 myprior <- run.mclust_v2(train, sampsize=2000, seedno=seedno, cmax=3, printlevel=2)
++                 ## ##        opt.beta <- 1/find.alpha(myprior$prob)
++                 ## ## removed opt.beta so reduce parameterization.
++                 opt.beta=1
++             })
++             totaltime1 <- as.double(totaltime1[1])
++ 
++             Burn=2500; J=1000; Thin=5
++             if (caseno %% 2 == 1){
++                 Burn=5000; Thin=10
++             }
++             
++             set.seed(2015)
++             totaltime2 <- system.time({
++                 ## pred.kmix <- MPDPM(X=train, S=myprior$mat, wl=myprior$wt, n=40, Burn=Burn, J=J, Thin=Thin,
++                 ##                    printlevel=2, iterprint=25000, a=1, b=opt.beta,
++                 ##                    seed=paste("seed",Xdim,caseno,seedno,sep=""), so.dir=sodir,
++                 ##                    Xtest=cbind(NA, test[,-1]), yind=1, out.type=4)
++             })
++             totaltime2 <- as.double(totaltime2[1])
++             if (caseno %in% 3:4){
++                 errin <- read.csv('results_v34B.csv', header=F)
++             } else {
++                 errin <- read.csv('results_v34.csv', header=F)
++             }
++             rowno <- intersect(intersect(which(errin$V1 == Xdim), which(errin$V2 == caseno)), which(errin$V3 == seedno)) 
++             err1 <- errin$V5[rowno]
++             cat("     +=+",Xdim,"+",caseno,"+  KMix finished for seedno",seedno,": error ",round(err1,5),
++                 ":: in",totaltime1+totaltime2,"sec...\n")
++ 
++             Burn=5000; J=1000; Thin=5
++             if (caseno %% 2 == 1){
++                 Burn=10000; Thin=10
++             }
++             set.seed(2015)
++             totaltime3 <- system.time({
++                 pred.bmix <- DPMG(X=train, S=myprior$mat[,,1], wl=myprior$wt, n=40,
++                                   kappa=1, Burn=Burn, J=J, Thin=Thin,
++                                   printlevel=2, iterprint=25000, a=1, b=opt.beta,
++                                   seed=paste("seed",seedno,sep=""), so.dir=sodir,
++                                   Xtest=cbind(NA, test[,-1]), yind=1, out.type=4)
++             })
++             totaltime3 <- as.double(totaltime3[1])
++             err2 <- sq.err(pred.bmix,y=test[,1],printout=F)
++             cat("     +=+",Xdim,"+",caseno,"+  BMix finished for seedno",seedno,"::::::: error ",round(err2,5),
++                 " (",round(err1/err2,3),") :: in",totaltime3,"sec...\n")
++ 
++             set.seed(2015)
++ 
++             totaltime4 <- system.time({
++                 ## pred.knn <- getpred.knn(train, test, yind=1)
++             })
++             totaltime4 <- as.double(totaltime4[1])
++             err3 <- errin$V7[rowno]
++             cat("     +=+",Xdim,"+",caseno,"+  kNN finished for seedno",seedno,"::::::: error ",round(err3,5),
++                 " (",round(err1/err3,3),") :: in",totaltime4,"sec...\n")
++ 
++             cat(" #####################################################################################\n")
++             cat(" ===== ",Xdim,"",caseno,"",seedno,":: errors ::",round(err1,5),
++                 round(err2,5),round(err3,5)," :: ",round(err1/err2,4),round(err1/err3,4)," =====\n")
++             cat(" #####################################################################################\n")
++ 
++             write.table(matrix(c(Xdim, caseno, seedno, err2, totaltime3, err1/err2), nrow=1),
++                         file="results_v38C.csv",sep=',',append=TRUE,row.names=F,col.names=F)
++         }
++         ## return(NULL)
++     }
++ 
++ 
++ }
+For  8 / 10 / 25 : dimension of train is: 880 9 , and test is: 5000 9 
+3:: 1 XXX 0 / 2 VEV 611.6 / 3 VEV 772.5 / 
+For seedno 25 mclust finished ( 3 )  Best bic groups are:  3 2 1 
+     +=+ 8 + 10 +  KMix finished for seedno 25 : error  0.13328 :: in 0.979 sec...
+
+K-Mix program input: N=880 (Ncomplete=880, Nincomplete=0), d=9-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=11.  Read (SIGMA_l,w_l) for l=1..1.  Seed=seed25
+    With Burn=5000, Thin=5, and Samples=1000, there will 10000 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 8 + 10 +  BMix finished for seedno 25 ::::::: error  0.18871  ( 0.706 ) :: in 186.657 sec...
+     +=+ 8 + 10 +  kNN finished for seedno 25 ::::::: error  0.27558  ( 0.484 ) :: in 0 sec...
+ #####################################################################################
+ =====  8  10  25 :: errors :: 0.13328 0.18871 0.27558  ::  0.7063 0.4836  =====
+ #####################################################################################
+> ## out <- mclapply(1:25, function(i){run.testcases(Xdim=6, seedno=i)},mc.cores=5)
+> 
+> proc.time()
+   user  system elapsed 
+188.533  25.729 216.296 

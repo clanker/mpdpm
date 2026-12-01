@@ -1,0 +1,2325 @@
+
+R version 3.1.2 (2014-10-31) -- "Pumpkin Helmet"
+Copyright (C) 2014 The R Foundation for Statistical Computing
+Platform: x86_64-apple-darwin13.4.0 (64-bit)
+
+R is free software and comes with ABSOLUTELY NO WARRANTY.
+You are welcome to redistribute it under certain conditions.
+Type 'license()' or 'licence()' for distribution details.
+
+  Natural language support but running in an English locale
+
+R is a collaborative project with many contributors.
+Type 'contributors()' for more information and
+'citation()' on how to cite R or R packages in publications.
+
+Type 'demo()' for some demos, 'help()' for on-line help, or
+'help.start()' for an HTML browser interface to help.
+Type 'q()' to quit R.
+
+[Previously saved workspace restored]
+
+> setwd("/Users/clanker/Documents/Archive13/research/final/paper1sims_v3/datasets_v3/runfiles")
+> #source("../creation/creation_fxns.R")
+> source("../../kmixfun_v34.R")
+Package 'mclust' version 4.3
+Loading required package: MASS
+> source("../../otherfun.R")
+Loading required package: class
+
+Attaching package: ‘class’
+
+The following objects are masked from ‘package:FNN’:
+
+    knn, knn.cv
+
+Loaded mda 0.4-4
+
+randomForest 4.6-10
+Type rfNews() to see new features/changes/bug fixes.
+Loading required package: survival
+Loading required package: splines
+Loading required package: lattice
+Loading required package: parallel
+Loaded gbm 2.1.1
+Warning message:
+package ‘gbm’ was built under R version 3.1.3 
+> sodir <- "../../code"
+> filecode <- "cs"
+> 
+> library(MASS)
+> library(glmnet)
+Loading required package: Matrix
+Loaded glmnet 1.9-8
+
+> fileroot <- paste("../csvfiles/", filecode, sep="")
+> numfolds <- 25
+> res <- matrix(NA, numfolds, 4)
+> pred <- NULL
+> 
+> for (cvno in 1:numfolds){
++ 	set.seed(0)
++ 	dat <- read.csv(paste(fileroot, "1f", cvno, 'a.csv', sep=''), header=F)
++ 	n <- nrow(dat)
++ 	d <- ncol(dat)
++ 	train <- dat[3:n,]
++ 	sm <- dat[1,1]
++ 	ssd <- dat[2,1]
++ 	test <- read.csv(paste(fileroot, "1f", cvno, 'b.csv', sep=''), header=F)
++ 	truth <- test[,1]
++ 	te_rf <- (truth - dat[1,1])/dat[2,1]
++ 	#test[,1] <- NA
++ 	
++ 	out.rf <- getpred.rf2(train, test, mlist=1:(d-1), nlist=1:15*5)
++ 	cat('\n Random Forest finished with', out.rf$ntrees,'trees.\n')
++ 	pred2 <- out.rf$pred * ssd + sm
++ 	res[cvno,2] <- sum((truth-pred2)^2)
++ 	res[cvno,1] <- sum((truth-mean(truth))^2)
++ 	cat(cvno,res[cvno,1:2],'\n\n')
++ 	
++ 	pred1 <- getpred.ridge(train, test)
++ 	pred3 <- pred1 * ssd + sm
++ 	res[cvno,3] <- sum((truth-pred3)^2)
++ 	# sum((test[,1]-pred1)^2)
++ 	# # [1] 171.7146
++ 	# sum((test[,1]-pred1)^2)/sum((test[,1]-mean(test[,1]))^2)
++ 	# # [1] 0.3527157
++ 	cat(cvno,res[cvno,1:3],'\n\n')
++ 
++ 	out2 <- getpredv3.knn(train, test)
++ 	pred4 <- out2$pred * ssd + sm
++ 	res[cvno,4] <- sum((truth-pred4)^2)
++ 
++ 	# out.glm <- glmnet(as.matrix(train[,-1]), train[,1])
++ 	# isc <- sum(out.glm$dev.ratio < .99*max(out.glm$dev.ratio))
++ 	# pred.glm <- as.double(as.matrix(cbind(1, test[,-1])) %*%
++ 	# 	coef(out.glm,s=out.glm$lambda[isc]))
++ 	# pred5 <- pred.glm * ssd + sm
++ 	# res[cvno,5] <- sum((truth-pred5)^2)
++ 	#
++ 	# cat('\n\nPreliminary results for cvno =',cvno,'::',round(res[cvno,1:5],4),'\n\n')
++ 
++ 	# sum((test[,1]-out2$pred)^2)
++ 	# sum((test[,1]-out2$pred)^2)/sum((test[,1]-mean(test[,1]))^2)
++ 	#  kNN: initial k = 25 ... with best k = 25  ( 15 -- 35 )
++ 	#  [1] 447.6676
++ 	#  [1] 0.9195456
++ 
++ 	# out1 <- lm(V1 ~ ., data=train)
++ 	# pred1 <- predict(out1, newdata=test)
++ 	# sum((test[,1]-pred1)^2)
++ 	# out1 <- mars(x=train[,-1], y=train[,1], degree=1)
++ 	# pred1 <- predict(out1, newdata=test[,-1])
++ 	# sum((test[,1]-pred1)^2)
++ 	# sum((test[,1]-pred1)^2)/sum((test[,1]-mean(test[,1]))^2)
++ 	# sum((test[,1]-mean(test[,1]))^2)
++ 
++ 	# cvno=1
++ 	# train <- dat2[xid!=cvno,]
++ 	# test <- dat2[xid==cvno,]
++ 	# set.seed(2015)
++ 	# for (i in 2:7)
++ 	# 	train[,i] <- jitter(train[,i], amount=diff(range(train[,i]))/100)
++ 	# for (i in 1)
++ 	# 	train[,i] <- jitter(train[,i], amount=diff(range(train[,i]))/10)
++ 	# par(mfrow=c(3,3));sapply(1:7,function(i) hist(train[,i],breaks=200))
++ 
++ 	#pr <- run.mclust_v2(X=train, sampsize=nrow(train), seedno=2015, cmax=30)
++ 	# Need a subsample of rows for speed purposes:
++ 	#pr <- run.mclust_v2(X=train, sampsize=2500, seedno=2015, cmax=30)
++ 	# pr0 <- run.mclust_v2(X=train, sampsize=400, seedno=2015, cmax=4)
++ 	# cat('check for 400:',pr0$n,'\n')
++ 	#
++ 	# pr <- run.mclust_v2(X=train, sampsize=4000, seedno=2015, cmax=40)
++ 	# bl <- exp(pr$bic/pr$n); bl <- bl/sum(bl)
++ 	# cat('Sample size is',pr$n,'\n')
++ 	# wl <- pr$wt * rep(bl, 1:length(bl)); wl <- wl/sum(wl)
++ 	# opt.beta <- 1
++ 	#
++ 	# so.dir="../../code"
++ 	# out <- MPDPM(X=train, S=pr$mat, wl=wl, n=100, J=400,
++ 	# 		 Burn=1000, Thin=5, seed="patrick",
++ 	#          a=1, b=opt.beta, so.dir=so.dir, Xtest=test,
++ 	# 		 yind=1, out.type=4, printlevel=2, iterprint=1000)
++ 	# pred6 <- out * ssd + sm
++ 	# res[cvno,6] <- sum((truth-pred6)^2)
++ 	# cat('\n\n ==== Post-MPDPM results for cvno =',cvno,'::',round(res[cvno,1:6],4),'\n\n')
++ 	#
++ 	# out <- DPMG(X=train, S=pr$mat[,,1], wl=wl[1], n=100, J=400,
++ 	# 		 Burn=2000, Thin=10, seed="patrick", kappa=1,
++ 	#          a=1, b=opt.beta, so.dir=so.dir, Xtest=test,
++ 	# 		 yind=1, out.type=4, printlevel=2, iterprint=1000)
++ 	# pred7 <- out * ssd + sm
++ 	# res[cvno,7] <- sum((truth-pred7)^2)
++ 
++ 	cat('\n ***** \n ***** \n')
++ 	cat('Results for cvno =',cvno,'::',round(res[cvno,],2),'\n')
++ 	cat('\nTotals at cvno =',cvno,'::',round(colSums(res, na.rm=T),2))
++ 	cat('\n ***** \n ***** ')
++ 
++ 	savename <- paste("run_v3C_", filecode, "_altC5.Rdata", sep="")
++ 	pred <- rbind(pred, cbind(cvno, truth, pred2, pred3, pred4))
++ 	save(res, pred, file=savename)
++ }
+
+NEW MINIMUM: mtry=1  nodesize=5, OOB error=5.791605e+02. (ntrees=1100, slope=0.0002)
+ ..... mtry=2  nodesize=5, OOB error=5.867826e+02, ntrees=1100, slope=0.0003
+ ..... mtry=3  nodesize=5, OOB error=5.898056e+02, ntrees=700, slope=0.0004
+ ..... mtry=4  nodesize=5, OOB error=5.884792e+02, ntrees=1700, slope=0.0010
+
+NEW MINIMUM: mtry=1  nodesize=10, OOB error=5.670530e+02. (ntrees=500, slope=0.0025)
+ ..... mtry=2  nodesize=10, OOB error=5.758770e+02, ntrees=500, slope=0.0004
+ ..... mtry=3  nodesize=10, OOB error=5.776690e+02, ntrees=700, slope=0.0001
+ ..... mtry=4  nodesize=10, OOB error=5.802438e+02, ntrees=700, slope=0.0009
+
+NEW MINIMUM: mtry=1  nodesize=15, OOB error=5.423136e+02. (ntrees=500, slope=0.0010)
+ ..... mtry=2  nodesize=15, OOB error=5.478226e+02, ntrees=500, slope=0.0022
+ ..... mtry=3  nodesize=15, OOB error=5.539654e+02, ntrees=900, slope=0.0009
+ ..... mtry=4  nodesize=15, OOB error=5.562050e+02, ntrees=500, slope=0.0008
+
+NEW MINIMUM: mtry=1  nodesize=20, OOB error=5.337214e+02. (ntrees=900, slope=0.0022)
+ ..... mtry=2  nodesize=20, OOB error=5.377817e+02, ntrees=500, slope=0.0029
+ ..... mtry=3  nodesize=20, OOB error=5.441806e+02, ntrees=500, slope=0.0036
+ ..... mtry=4  nodesize=20, OOB error=5.454446e+02, ntrees=500, slope=0.0003
+ ..... mtry=1  nodesize=25, OOB error=5.337945e+02, ntrees=900, slope=0.0005
+
+NEW MINIMUM: mtry=2  nodesize=25, OOB error=5.331440e+02. (ntrees=500, slope=0.0013)
+ ..... mtry=3  nodesize=25, OOB error=5.368309e+02, ntrees=500, slope=0.0024
+ ..... mtry=4  nodesize=25, OOB error=5.391303e+02, ntrees=1100, slope=0.0003
+ ..... mtry=1  nodesize=30, OOB error=5.355288e+02, ntrees=1100, slope=0.0005
+
+NEW MINIMUM: mtry=2  nodesize=30, OOB error=5.315217e+02. (ntrees=700, slope=0.0009)
+ ..... mtry=3  nodesize=30, OOB error=5.322605e+02, ntrees=500, slope=0.0019
+ ..... mtry=4  nodesize=30, OOB error=5.360251e+02, ntrees=700, slope=0.0000
+ ..... mtry=1  nodesize=35, OOB error=5.357628e+02, ntrees=500, slope=0.0006
+
+NEW MINIMUM: mtry=2  nodesize=35, OOB error=5.308826e+02. (ntrees=700, slope=0.0007)
+ ..... mtry=3  nodesize=35, OOB error=5.324764e+02, ntrees=500, slope=0.0002
+ ..... mtry=4  nodesize=35, OOB error=5.348942e+02, ntrees=900, slope=0.0005
+ ..... mtry=1  nodesize=40, OOB error=5.412954e+02, ntrees=500, slope=0.0027
+
+NEW MINIMUM: mtry=2  nodesize=40, OOB error=5.303322e+02. (ntrees=500, slope=0.0029)
+ ..... mtry=3  nodesize=40, OOB error=5.336724e+02, ntrees=500, slope=0.0027
+ ..... mtry=4  nodesize=40, OOB error=5.349085e+02, ntrees=500, slope=0.0009
+ ..... mtry=1  nodesize=45, OOB error=5.425966e+02, ntrees=500, slope=0.0021
+ ..... mtry=2  nodesize=45, OOB error=5.321172e+02, ntrees=700, slope=0.0004
+ ..... mtry=3  nodesize=45, OOB error=5.329282e+02, ntrees=500, slope=0.0021
+ ..... mtry=4  nodesize=45, OOB error=5.360173e+02, ntrees=500, slope=0.0034
+ ..... mtry=1  nodesize=50, OOB error=5.472273e+02, ntrees=500, slope=0.0004
+ ..... mtry=2  nodesize=50, OOB error=5.346008e+02, ntrees=900, slope=0.0003
+ ..... mtry=3  nodesize=50, OOB error=5.367436e+02, ntrees=500, slope=0.0006
+ ..... mtry=4  nodesize=50, OOB error=5.390878e+02, ntrees=500, slope=0.0009
+ ..... mtry=1  nodesize=55, OOB error=5.498120e+02, ntrees=500, slope=0.0025
+ ..... mtry=2  nodesize=55, OOB error=5.370820e+02, ntrees=700, slope=0.0006
+ ..... mtry=3  nodesize=55, OOB error=5.382574e+02, ntrees=1300, slope=0.0007
+ ..... mtry=4  nodesize=55, OOB error=5.424877e+02, ntrees=500, slope=0.0000
+ ..... mtry=1  nodesize=60, OOB error=5.531709e+02, ntrees=500, slope=0.0024
+ ..... mtry=2  nodesize=60, OOB error=5.398922e+02, ntrees=500, slope=0.0026
+ ..... mtry=3  nodesize=60, OOB error=5.426192e+02, ntrees=900, slope=0.0005
+ ..... mtry=4  nodesize=60, OOB error=5.432972e+02, ntrees=500, slope=0.0027
+ ..... mtry=1  nodesize=65, OOB error=5.545661e+02, ntrees=500, slope=0.0001
+ ..... mtry=2  nodesize=65, OOB error=5.436143e+02, ntrees=500, slope=0.0014
+ ..... mtry=3  nodesize=65, OOB error=5.432718e+02, ntrees=700, slope=0.0005
+ ..... mtry=4  nodesize=65, OOB error=5.472104e+02, ntrees=1500, slope=0.0002
+ ..... mtry=1  nodesize=70, OOB error=5.609721e+02, ntrees=700, slope=0.0002
+ ..... mtry=2  nodesize=70, OOB error=5.451177e+02, ntrees=700, slope=0.0023
+ ..... mtry=3  nodesize=70, OOB error=5.495943e+02, ntrees=900, slope=0.0017
+ ..... mtry=4  nodesize=70, OOB error=5.535044e+02, ntrees=500, slope=0.0004
+ ..... mtry=1  nodesize=75, OOB error=5.661734e+02, ntrees=900, slope=0.0002
+ ..... mtry=2  nodesize=75, OOB error=5.484414e+02, ntrees=500, slope=0.0031
+ ..... mtry=3  nodesize=75, OOB error=5.513034e+02, ntrees=500, slope=0.0017
+ ..... mtry=4  nodesize=75, OOB error=5.552134e+02, ntrees=1100, slope=0.0009
+
+Running a random forest with 2 variables and 40 nodesize...
+
+ Random Forest finished with 1000 trees.
+1 11008.48 5885.286 
+
+Optimal lambda is 2.225541 with kHKB = 2.185943  ( column 218 of 302 )
+2.225541e+00 
+   0.9999833 
+1 11008.48 5885.286 6490.775 
+
+ kNN: initial k = 6 ... with best k = 4  ( 1 -- 20 )
+
+ ***** 
+ ***** 
+Results for cvno = 1 :: 11008.48 5885.29 6490.77 5801.25 
+
+Totals at cvno = 1 :: 11008.48 5885.29 6490.77 5801.25
+ ***** 
+ ***** 
+NEW MINIMUM: mtry=1  nodesize=5, OOB error=5.772701e+02. (ntrees=500, slope=0.0007)
+ ..... mtry=2  nodesize=5, OOB error=5.834249e+02, ntrees=1300, slope=0.0012
+ ..... mtry=3  nodesize=5, OOB error=5.867935e+02, ntrees=900, slope=0.0001
+ ..... mtry=4  nodesize=5, OOB error=5.881481e+02, ntrees=700, slope=0.0002
+
+NEW MINIMUM: mtry=1  nodesize=10, OOB error=5.666857e+02. (ntrees=500, slope=0.0024)
+ ..... mtry=2  nodesize=10, OOB error=5.730723e+02, ntrees=2300, slope=0.0001
+ ..... mtry=3  nodesize=10, OOB error=5.761741e+02, ntrees=900, slope=0.0001
+ ..... mtry=4  nodesize=10, OOB error=5.810488e+02, ntrees=700, slope=0.0001
+
+NEW MINIMUM: mtry=1  nodesize=15, OOB error=5.399571e+02. (ntrees=500, slope=0.0038)
+ ..... mtry=2  nodesize=15, OOB error=5.463809e+02, ntrees=700, slope=0.0004
+ ..... mtry=3  nodesize=15, OOB error=5.518443e+02, ntrees=900, slope=0.0005
+ ..... mtry=4  nodesize=15, OOB error=5.565735e+02, ntrees=700, slope=0.0005
+
+NEW MINIMUM: mtry=1  nodesize=20, OOB error=5.325087e+02. (ntrees=500, slope=0.0016)
+ ..... mtry=2  nodesize=20, OOB error=5.369977e+02, ntrees=500, slope=0.0016
+ ..... mtry=3  nodesize=20, OOB error=5.436643e+02, ntrees=500, slope=0.0017
+ ..... mtry=4  nodesize=20, OOB error=5.449995e+02, ntrees=500, slope=0.0038
+
+NEW MINIMUM: mtry=1  nodesize=25, OOB error=5.322984e+02. (ntrees=500, slope=0.0007)
+
+NEW MINIMUM: mtry=2  nodesize=25, OOB error=5.315685e+02. (ntrees=900, slope=0.0017)
+ ..... mtry=3  nodesize=25, OOB error=5.355408e+02, ntrees=900, slope=0.0018
+ ..... mtry=4  nodesize=25, OOB error=5.409447e+02, ntrees=500, slope=0.0012
+ ..... mtry=1  nodesize=30, OOB error=5.322262e+02, ntrees=700, slope=0.0003
+
+NEW MINIMUM: mtry=2  nodesize=30, OOB error=5.300898e+02. (ntrees=900, slope=0.0001)
+ ..... mtry=3  nodesize=30, OOB error=5.325277e+02, ntrees=500, slope=0.0003
+ ..... mtry=4  nodesize=30, OOB error=5.367092e+02, ntrees=900, slope=0.0004
+ ..... mtry=1  nodesize=35, OOB error=5.339557e+02, ntrees=500, slope=0.0039
+
+NEW MINIMUM: mtry=2  nodesize=35, OOB error=5.291980e+02. (ntrees=700, slope=0.0001)
+ ..... mtry=3  nodesize=35, OOB error=5.318082e+02, ntrees=500, slope=0.0004
+ ..... mtry=4  nodesize=35, OOB error=5.343883e+02, ntrees=900, slope=0.0007
+ ..... mtry=1  nodesize=40, OOB error=5.373749e+02, ntrees=1100, slope=0.0003
+ ..... mtry=2  nodesize=40, OOB error=5.299949e+02, ntrees=500, slope=0.0019
+ ..... mtry=3  nodesize=40, OOB error=5.323923e+02, ntrees=1300, slope=0.0001
+ ..... mtry=4  nodesize=40, OOB error=5.357419e+02, ntrees=900, slope=0.0001
+ ..... mtry=1  nodesize=45, OOB error=5.407800e+02, ntrees=900, slope=0.0007
+ ..... mtry=2  nodesize=45, OOB error=5.308913e+02, ntrees=1100, slope=0.0003
+ ..... mtry=3  nodesize=45, OOB error=5.328388e+02, ntrees=500, slope=0.0024
+ ..... mtry=4  nodesize=45, OOB error=5.358780e+02, ntrees=900, slope=0.0011
+ ..... mtry=1  nodesize=50, OOB error=5.431688e+02, ntrees=1500, slope=0.0005
+ ..... mtry=2  nodesize=50, OOB error=5.324415e+02, ntrees=1100, slope=0.0002
+ ..... mtry=3  nodesize=50, OOB error=5.348769e+02, ntrees=500, slope=0.0013
+ ..... mtry=4  nodesize=50, OOB error=5.388615e+02, ntrees=500, slope=0.0008
+ ..... mtry=1  nodesize=55, OOB error=5.485408e+02, ntrees=500, slope=0.0005
+ ..... mtry=2  nodesize=55, OOB error=5.345543e+02, ntrees=1300, slope=0.0003
+ ..... mtry=3  nodesize=55, OOB error=5.368044e+02, ntrees=900, slope=0.0008
+ ..... mtry=4  nodesize=55, OOB error=5.396532e+02, ntrees=700, slope=0.0007
+ ..... mtry=1  nodesize=60, OOB error=5.506026e+02, ntrees=700, slope=0.0005
+ ..... mtry=2  nodesize=60, OOB error=5.373720e+02, ntrees=500, slope=0.0013
+ ..... mtry=3  nodesize=60, OOB error=5.398548e+02, ntrees=700, slope=0.0011
+ ..... mtry=4  nodesize=60, OOB error=5.409084e+02, ntrees=500, slope=0.0012
+ ..... mtry=1  nodesize=65, OOB error=5.535959e+02, ntrees=1100, slope=0.0020
+ ..... mtry=2  nodesize=65, OOB error=5.403003e+02, ntrees=500, slope=0.0009
+ ..... mtry=3  nodesize=65, OOB error=5.414952e+02, ntrees=1300, slope=0.0000
+ ..... mtry=4  nodesize=65, OOB error=5.448410e+02, ntrees=700, slope=0.0008
+ ..... mtry=1  nodesize=70, OOB error=5.594398e+02, ntrees=500, slope=0.0011
+ ..... mtry=2  nodesize=70, OOB error=5.428594e+02, ntrees=500, slope=0.0003
+ ..... mtry=3  nodesize=70, OOB error=5.455065e+02, ntrees=900, slope=0.0005
+ ..... mtry=4  nodesize=70, OOB error=5.515221e+02, ntrees=700, slope=0.0007
+ ..... mtry=1  nodesize=75, OOB error=5.636480e+02, ntrees=900, slope=0.0004
+ ..... mtry=2  nodesize=75, OOB error=5.451316e+02, ntrees=500, slope=0.0015
+ ..... mtry=3  nodesize=75, OOB error=5.485508e+02, ntrees=500, slope=0.0005
+ ..... mtry=4  nodesize=75, OOB error=5.538181e+02, ntrees=700, slope=0.0000
+
+Running a random forest with 2 variables and 35 nodesize...
+
+ Random Forest finished with 1000 trees.
+2 10384.94 5973.092 
+
+Optimal lambda is 2.117 with kHKB = 2.156011  ( column 217 of 302 )
+2.117000e+00 
+   0.9999838 
+2 10384.94 5973.092 7790.452 
+
+ kNN: initial k = 9 ... with best k = 4  ( 1 -- 23 )
+
+ ***** 
+ ***** 
+Results for cvno = 2 :: 10384.94 5973.09 7790.45 6360.62 
+
+Totals at cvno = 2 :: 21393.43 11858.38 14281.23 12161.87
+ ***** 
+ ***** 
+NEW MINIMUM: mtry=1  nodesize=5, OOB error=5.892596e+02. (ntrees=500, slope=0.0010)
+ ..... mtry=2  nodesize=5, OOB error=5.931100e+02, ntrees=1100, slope=0.0009
+ ..... mtry=3  nodesize=5, OOB error=5.937411e+02, ntrees=1500, slope=0.0001
+ ..... mtry=4  nodesize=5, OOB error=6.003508e+02, ntrees=700, slope=0.0002
+
+NEW MINIMUM: mtry=1  nodesize=10, OOB error=5.746259e+02. (ntrees=500, slope=0.0006)
+ ..... mtry=2  nodesize=10, OOB error=5.806209e+02, ntrees=1300, slope=0.0000
+ ..... mtry=3  nodesize=10, OOB error=5.852166e+02, ntrees=900, slope=0.0007
+ ..... mtry=4  nodesize=10, OOB error=5.884240e+02, ntrees=500, slope=0.0005
+
+NEW MINIMUM: mtry=1  nodesize=15, OOB error=5.468528e+02. (ntrees=500, slope=0.0009)
+ ..... mtry=2  nodesize=15, OOB error=5.557281e+02, ntrees=500, slope=0.0019
+ ..... mtry=3  nodesize=15, OOB error=5.587998e+02, ntrees=900, slope=0.0003
+ ..... mtry=4  nodesize=15, OOB error=5.637456e+02, ntrees=500, slope=0.0014
+
+NEW MINIMUM: mtry=1  nodesize=20, OOB error=5.397937e+02. (ntrees=500, slope=0.0021)
+ ..... mtry=2  nodesize=20, OOB error=5.435544e+02, ntrees=500, slope=0.0010
+ ..... mtry=3  nodesize=20, OOB error=5.478312e+02, ntrees=500, slope=0.0013
+ ..... mtry=4  nodesize=20, OOB error=5.511815e+02, ntrees=500, slope=0.0023
+
+NEW MINIMUM: mtry=1  nodesize=25, OOB error=5.383749e+02. (ntrees=500, slope=0.0005)
+
+NEW MINIMUM: mtry=2  nodesize=25, OOB error=5.364302e+02. (ntrees=900, slope=0.0001)
+ ..... mtry=3  nodesize=25, OOB error=5.417125e+02, ntrees=500, slope=0.0017
+ ..... mtry=4  nodesize=25, OOB error=5.451905e+02, ntrees=500, slope=0.0001
+ ..... mtry=1  nodesize=30, OOB error=5.374338e+02, ntrees=1700, slope=0.0003
+
+NEW MINIMUM: mtry=2  nodesize=30, OOB error=5.361260e+02. (ntrees=900, slope=0.0024)
+ ..... mtry=3  nodesize=30, OOB error=5.387830e+02, ntrees=1100, slope=0.0007
+ ..... mtry=4  nodesize=30, OOB error=5.437440e+02, ntrees=500, slope=0.0003
+ ..... mtry=1  nodesize=35, OOB error=5.405250e+02, ntrees=900, slope=0.0009
+
+NEW MINIMUM: mtry=2  nodesize=35, OOB error=5.352710e+02. (ntrees=500, slope=0.0006)
+ ..... mtry=3  nodesize=35, OOB error=5.386610e+02, ntrees=500, slope=0.0015
+ ..... mtry=4  nodesize=35, OOB error=5.411513e+02, ntrees=900, slope=0.0007
+ ..... mtry=1  nodesize=40, OOB error=5.421845e+02, ntrees=1100, slope=0.0002
+ ..... mtry=2  nodesize=40, OOB error=5.363416e+02, ntrees=500, slope=0.0029
+ ..... mtry=3  nodesize=40, OOB error=5.403582e+02, ntrees=500, slope=0.0011
+ ..... mtry=4  nodesize=40, OOB error=5.420680e+02, ntrees=500, slope=0.0003
+ ..... mtry=1  nodesize=45, OOB error=5.447385e+02, ntrees=500, slope=0.0019
+ ..... mtry=2  nodesize=45, OOB error=5.366867e+02, ntrees=900, slope=0.0009
+ ..... mtry=3  nodesize=45, OOB error=5.397417e+02, ntrees=500, slope=0.0026
+ ..... mtry=4  nodesize=45, OOB error=5.415048e+02, ntrees=500, slope=0.0010
+ ..... mtry=1  nodesize=50, OOB error=5.507040e+02, ntrees=500, slope=0.0005
+ ..... mtry=2  nodesize=50, OOB error=5.385305e+02, ntrees=1900, slope=0.0006
+ ..... mtry=3  nodesize=50, OOB error=5.418869e+02, ntrees=900, slope=0.0007
+ ..... mtry=4  nodesize=50, OOB error=5.453242e+02, ntrees=700, slope=0.0005
+ ..... mtry=1  nodesize=55, OOB error=5.510055e+02, ntrees=500, slope=0.0022
+ ..... mtry=2  nodesize=55, OOB error=5.411875e+02, ntrees=1500, slope=0.0002
+ ..... mtry=3  nodesize=55, OOB error=5.435201e+02, ntrees=500, slope=0.0003
+ ..... mtry=4  nodesize=55, OOB error=5.475942e+02, ntrees=500, slope=0.0003
+ ..... mtry=1  nodesize=60, OOB error=5.561555e+02, ntrees=500, slope=0.0004
+ ..... mtry=2  nodesize=60, OOB error=5.439505e+02, ntrees=500, slope=0.0012
+ ..... mtry=3  nodesize=60, OOB error=5.476997e+02, ntrees=700, slope=0.0011
+ ..... mtry=4  nodesize=60, OOB error=5.484084e+02, ntrees=500, slope=0.0014
+ ..... mtry=1  nodesize=65, OOB error=5.593090e+02, ntrees=500, slope=0.0004
+ ..... mtry=2  nodesize=65, OOB error=5.452912e+02, ntrees=1100, slope=0.0002
+ ..... mtry=3  nodesize=65, OOB error=5.482175e+02, ntrees=700, slope=0.0007
+ ..... mtry=4  nodesize=65, OOB error=5.533604e+02, ntrees=700, slope=0.0005
+ ..... mtry=1  nodesize=70, OOB error=5.632652e+02, ntrees=1100, slope=0.0005
+ ..... mtry=2  nodesize=70, OOB error=5.494479e+02, ntrees=500, slope=0.0004
+ ..... mtry=3  nodesize=70, OOB error=5.535296e+02, ntrees=900, slope=0.0003
+ ..... mtry=4  nodesize=70, OOB error=5.588370e+02, ntrees=500, slope=0.0010
+ ..... mtry=1  nodesize=75, OOB error=5.682552e+02, ntrees=1300, slope=0.0013
+ ..... mtry=2  nodesize=75, OOB error=5.515909e+02, ntrees=500, slope=0.0012
+ ..... mtry=3  nodesize=75, OOB error=5.563141e+02, ntrees=500, slope=0.0005
+ ..... mtry=4  nodesize=75, OOB error=5.617782e+02, ntrees=900, slope=0.0002
+
+Running a random forest with 2 variables and 35 nodesize...
+
+ Random Forest finished with 1400 trees.
+3 12163.95 5522.932 
+
+Optimal lambda is 2.225541 with kHKB = 2.194706  ( column 218 of 302 )
+2.225541e+00 
+   0.9999834 
+3 12163.95 5522.932 7240.745 
+
+ kNN: initial k = 6 ... with best k = 4  ( 1 -- 20 )
+
+ ***** 
+ ***** 
+Results for cvno = 3 :: 12163.95 5522.93 7240.74 5470.85 
+
+Totals at cvno = 3 :: 33557.37 17381.31 21521.97 17632.73
+ ***** 
+ ***** 
+NEW MINIMUM: mtry=1  nodesize=5, OOB error=5.811711e+02. (ntrees=900, slope=0.0002)
+ ..... mtry=2  nodesize=5, OOB error=5.886931e+02, ntrees=1500, slope=0.0006
+ ..... mtry=3  nodesize=5, OOB error=5.890913e+02, ntrees=700, slope=0.0003
+ ..... mtry=4  nodesize=5, OOB error=5.904247e+02, ntrees=900, slope=0.0001
+
+NEW MINIMUM: mtry=1  nodesize=10, OOB error=5.683659e+02. (ntrees=900, slope=0.0006)
+ ..... mtry=2  nodesize=10, OOB error=5.765054e+02, ntrees=500, slope=0.0003
+ ..... mtry=3  nodesize=10, OOB error=5.798038e+02, ntrees=700, slope=0.0012
+ ..... mtry=4  nodesize=10, OOB error=5.816244e+02, ntrees=900, slope=0.0017
+
+NEW MINIMUM: mtry=1  nodesize=15, OOB error=5.427110e+02. (ntrees=900, slope=0.0012)
+ ..... mtry=2  nodesize=15, OOB error=5.490736e+02, ntrees=500, slope=0.0037
+ ..... mtry=3  nodesize=15, OOB error=5.535172e+02, ntrees=500, slope=0.0015
+ ..... mtry=4  nodesize=15, OOB error=5.578923e+02, ntrees=500, slope=0.0028
+
+NEW MINIMUM: mtry=1  nodesize=20, OOB error=5.350007e+02. (ntrees=500, slope=0.0000)
+ ..... mtry=2  nodesize=20, OOB error=5.402232e+02, ntrees=500, slope=0.0008
+ ..... mtry=3  nodesize=20, OOB error=5.458341e+02, ntrees=500, slope=0.0006
+ ..... mtry=4  nodesize=20, OOB error=5.465074e+02, ntrees=500, slope=0.0003
+
+NEW MINIMUM: mtry=1  nodesize=25, OOB error=5.341495e+02. (ntrees=700, slope=0.0000)
+ ..... mtry=2  nodesize=25, OOB error=5.351934e+02, ntrees=900, slope=0.0010
+ ..... mtry=3  nodesize=25, OOB error=5.373042e+02, ntrees=500, slope=0.0001
+ ..... mtry=4  nodesize=25, OOB error=5.406795e+02, ntrees=900, slope=0.0009
+ ..... mtry=1  nodesize=30, OOB error=5.354157e+02, ntrees=1100, slope=0.0005
+
+NEW MINIMUM: mtry=2  nodesize=30, OOB error=5.329097e+02. (ntrees=1700, slope=0.0001)
+ ..... mtry=3  nodesize=30, OOB error=5.356393e+02, ntrees=500, slope=0.0002
+ ..... mtry=4  nodesize=30, OOB error=5.400237e+02, ntrees=500, slope=0.0006
+ ..... mtry=1  nodesize=35, OOB error=5.388389e+02, ntrees=700, slope=0.0005
+ ..... mtry=2  nodesize=35, OOB error=5.332741e+02, ntrees=1900, slope=0.0002
+ ..... mtry=3  nodesize=35, OOB error=5.361179e+02, ntrees=500, slope=0.0003
+ ..... mtry=4  nodesize=35, OOB error=5.389754e+02, ntrees=900, slope=0.0009
+ ..... mtry=1  nodesize=40, OOB error=5.430978e+02, ntrees=700, slope=0.0004
+ ..... mtry=2  nodesize=40, OOB error=5.340308e+02, ntrees=500, slope=0.0013
+ ..... mtry=3  nodesize=40, OOB error=5.378591e+02, ntrees=500, slope=0.0014
+ ..... mtry=4  nodesize=40, OOB error=5.400228e+02, ntrees=500, slope=0.0021
+ ..... mtry=1  nodesize=45, OOB error=5.428445e+02, ntrees=500, slope=0.0017
+ ..... mtry=2  nodesize=45, OOB error=5.369867e+02, ntrees=700, slope=0.0001
+ ..... mtry=3  nodesize=45, OOB error=5.376057e+02, ntrees=500, slope=0.0029
+ ..... mtry=4  nodesize=45, OOB error=5.406921e+02, ntrees=500, slope=0.0008
+ ..... mtry=1  nodesize=50, OOB error=5.465560e+02, ntrees=1100, slope=0.0000
+ ..... mtry=2  nodesize=50, OOB error=5.371291e+02, ntrees=900, slope=0.0002
+ ..... mtry=3  nodesize=50, OOB error=5.404910e+02, ntrees=900, slope=0.0005
+ ..... mtry=4  nodesize=50, OOB error=5.441384e+02, ntrees=700, slope=0.0002
+ ..... mtry=1  nodesize=55, OOB error=5.494413e+02, ntrees=900, slope=0.0003
+ ..... mtry=2  nodesize=55, OOB error=5.407070e+02, ntrees=1500, slope=0.0005
+ ..... mtry=3  nodesize=55, OOB error=5.433202e+02, ntrees=900, slope=0.0011
+ ..... mtry=4  nodesize=55, OOB error=5.465578e+02, ntrees=900, slope=0.0006
+ ..... mtry=1  nodesize=60, OOB error=5.551306e+02, ntrees=700, slope=0.0004
+ ..... mtry=2  nodesize=60, OOB error=5.429432e+02, ntrees=1100, slope=0.0003
+ ..... mtry=3  nodesize=60, OOB error=5.474606e+02, ntrees=500, slope=0.0005
+ ..... mtry=4  nodesize=60, OOB error=5.488690e+02, ntrees=500, slope=0.0029
+ ..... mtry=1  nodesize=65, OOB error=5.571005e+02, ntrees=900, slope=0.0001
+ ..... mtry=2  nodesize=65, OOB error=5.444512e+02, ntrees=900, slope=0.0004
+ ..... mtry=3  nodesize=65, OOB error=5.470166e+02, ntrees=500, slope=0.0005
+ ..... mtry=4  nodesize=65, OOB error=5.509264e+02, ntrees=500, slope=0.0000
+ ..... mtry=1  nodesize=70, OOB error=5.611607e+02, ntrees=900, slope=0.0006
+ ..... mtry=2  nodesize=70, OOB error=5.490116e+02, ntrees=500, slope=0.0005
+ ..... mtry=3  nodesize=70, OOB error=5.524736e+02, ntrees=1100, slope=0.0001
+ ..... mtry=4  nodesize=70, OOB error=5.583451e+02, ntrees=500, slope=0.0012
+ ..... mtry=1  nodesize=75, OOB error=5.683940e+02, ntrees=900, slope=0.0005
+ ..... mtry=2  nodesize=75, OOB error=5.507795e+02, ntrees=900, slope=0.0008
+ ..... mtry=3  nodesize=75, OOB error=5.562265e+02, ntrees=500, slope=0.0002
+ ..... mtry=4  nodesize=75, OOB error=5.611629e+02, ntrees=500, slope=0.0012
+
+Running a random forest with 2 variables and 30 nodesize...
+
+ Random Forest finished with 1000 trees.
+4 14031.64 7335.577 
+
+Optimal lambda is 2.225541 with kHKB = 2.178895  ( column 218 of 302 )
+2.225541e+00 
+   0.9999835 
+4 14031.64 7335.577 8592.836 
+
+ kNN: initial k = 6 ... with best k = 4  ( 1 -- 20 )
+
+ ***** 
+ ***** 
+Results for cvno = 4 :: 14031.64 7335.58 8592.84 7818.86 
+
+Totals at cvno = 4 :: 47589.01 24716.89 30114.81 25451.58
+ ***** 
+ ***** 
+NEW MINIMUM: mtry=1  nodesize=5, OOB error=5.670031e+02. (ntrees=500, slope=0.0029)
+ ..... mtry=2  nodesize=5, OOB error=5.750394e+02, ntrees=900, slope=0.0004
+ ..... mtry=3  nodesize=5, OOB error=5.761712e+02, ntrees=1300, slope=0.0003
+ ..... mtry=4  nodesize=5, OOB error=5.778263e+02, ntrees=900, slope=0.0006
+
+NEW MINIMUM: mtry=1  nodesize=10, OOB error=5.545679e+02. (ntrees=1700, slope=0.0002)
+ ..... mtry=2  nodesize=10, OOB error=5.625750e+02, ntrees=500, slope=0.0012
+ ..... mtry=3  nodesize=10, OOB error=5.687430e+02, ntrees=700, slope=0.0002
+ ..... mtry=4  nodesize=10, OOB error=5.680315e+02, ntrees=700, slope=0.0004
+
+NEW MINIMUM: mtry=1  nodesize=15, OOB error=5.325601e+02. (ntrees=500, slope=0.0013)
+ ..... mtry=2  nodesize=15, OOB error=5.399754e+02, ntrees=500, slope=0.0026
+ ..... mtry=3  nodesize=15, OOB error=5.433259e+02, ntrees=500, slope=0.0015
+ ..... mtry=4  nodesize=15, OOB error=5.464328e+02, ntrees=900, slope=0.0005
+
+NEW MINIMUM: mtry=1  nodesize=20, OOB error=5.261375e+02. (ntrees=900, slope=0.0015)
+ ..... mtry=2  nodesize=20, OOB error=5.297024e+02, ntrees=1100, slope=0.0008
+ ..... mtry=3  nodesize=20, OOB error=5.330579e+02, ntrees=900, slope=0.0014
+ ..... mtry=4  nodesize=20, OOB error=5.378732e+02, ntrees=500, slope=0.0016
+ ..... mtry=1  nodesize=25, OOB error=5.277180e+02, ntrees=500, slope=0.0032
+ ..... mtry=2  nodesize=25, OOB error=5.273105e+02, ntrees=900, slope=0.0009
+ ..... mtry=3  nodesize=25, OOB error=5.298818e+02, ntrees=500, slope=0.0019
+ ..... mtry=4  nodesize=25, OOB error=5.328179e+02, ntrees=900, slope=0.0007
+ ..... mtry=1  nodesize=30, OOB error=5.307035e+02, ntrees=700, slope=0.0010
+
+NEW MINIMUM: mtry=2  nodesize=30, OOB error=5.258799e+02. (ntrees=900, slope=0.0010)
+ ..... mtry=3  nodesize=30, OOB error=5.280695e+02, ntrees=1300, slope=0.0001
+ ..... mtry=4  nodesize=30, OOB error=5.318085e+02, ntrees=500, slope=0.0047
+ ..... mtry=1  nodesize=35, OOB error=5.350522e+02, ntrees=1100, slope=0.0009
+ ..... mtry=2  nodesize=35, OOB error=5.272059e+02, ntrees=500, slope=0.0005
+ ..... mtry=3  nodesize=35, OOB error=5.264723e+02, ntrees=500, slope=0.0009
+ ..... mtry=4  nodesize=35, OOB error=5.305997e+02, ntrees=900, slope=0.0017
+ ..... mtry=1  nodesize=40, OOB error=5.376080e+02, ntrees=900, slope=0.0000
+ ..... mtry=2  nodesize=40, OOB error=5.273142e+02, ntrees=500, slope=0.0023
+ ..... mtry=3  nodesize=40, OOB error=5.298862e+02, ntrees=500, slope=0.0004
+ ..... mtry=4  nodesize=40, OOB error=5.336994e+02, ntrees=500, slope=0.0001
+ ..... mtry=1  nodesize=45, OOB error=5.378887e+02, ntrees=900, slope=0.0000
+ ..... mtry=2  nodesize=45, OOB error=5.295075e+02, ntrees=700, slope=0.0004
+ ..... mtry=3  nodesize=45, OOB error=5.306399e+02, ntrees=500, slope=0.0018
+ ..... mtry=4  nodesize=45, OOB error=5.346370e+02, ntrees=500, slope=0.0008
+ ..... mtry=1  nodesize=50, OOB error=5.452010e+02, ntrees=700, slope=0.0017
+ ..... mtry=2  nodesize=50, OOB error=5.332017e+02, ntrees=1100, slope=0.0004
+ ..... mtry=3  nodesize=50, OOB error=5.336605e+02, ntrees=500, slope=0.0009
+ ..... mtry=4  nodesize=50, OOB error=5.372722e+02, ntrees=1100, slope=0.0003
+ ..... mtry=1  nodesize=55, OOB error=5.505401e+02, ntrees=700, slope=0.0007
+ ..... mtry=2  nodesize=55, OOB error=5.364516e+02, ntrees=1100, slope=0.0001
+ ..... mtry=3  nodesize=55, OOB error=5.353860e+02, ntrees=900, slope=0.0011
+ ..... mtry=4  nodesize=55, OOB error=5.399214e+02, ntrees=500, slope=0.0001
+ ..... mtry=1  nodesize=60, OOB error=5.525047e+02, ntrees=1300, slope=0.0008
+ ..... mtry=2  nodesize=60, OOB error=5.384833e+02, ntrees=500, slope=0.0003
+ ..... mtry=3  nodesize=60, OOB error=5.417173e+02, ntrees=1100, slope=0.0004
+ ..... mtry=4  nodesize=60, OOB error=5.421362e+02, ntrees=500, slope=0.0016
+ ..... mtry=1  nodesize=65, OOB error=5.546490e+02, ntrees=1300, slope=0.0002
+ ..... mtry=2  nodesize=65, OOB error=5.409139e+02, ntrees=900, slope=0.0001
+ ..... mtry=3  nodesize=65, OOB error=5.422747e+02, ntrees=500, slope=0.0002
+ ..... mtry=4  nodesize=65, OOB error=5.440462e+02, ntrees=500, slope=0.0001
+ ..... mtry=1  nodesize=70, OOB error=5.609361e+02, ntrees=500, slope=0.0007
+ ..... mtry=2  nodesize=70, OOB error=5.459416e+02, ntrees=700, slope=0.0005
+ ..... mtry=3  nodesize=70, OOB error=5.484641e+02, ntrees=500, slope=0.0004
+ ..... mtry=4  nodesize=70, OOB error=5.534321e+02, ntrees=500, slope=0.0027
+ ..... mtry=1  nodesize=75, OOB error=5.667852e+02, ntrees=1300, slope=0.0012
+ ..... mtry=2  nodesize=75, OOB error=5.486712e+02, ntrees=500, slope=0.0002
+ ..... mtry=3  nodesize=75, OOB error=5.517113e+02, ntrees=1100, slope=0.0007
+ ..... mtry=4  nodesize=75, OOB error=5.567794e+02, ntrees=500, slope=0.0002
+
+Running a random forest with 2 variables and 30 nodesize...
+
+ Random Forest finished with 1200 trees.
+5 14774.15 8234.485 
+
+Optimal lambda is 2.225541 with kHKB = 2.174744  ( column 218 of 302 )
+2.225541e+00 
+   0.9999836 
+5 14774.15 8234.485 8022.572 
+
+ kNN: initial k = 6 ... with best k = 5  ( 1 -- 20 )
+
+ ***** 
+ ***** 
+Results for cvno = 5 :: 14774.15 8234.49 8022.57 11421.4 
+
+Totals at cvno = 5 :: 62363.15 32951.37 38137.38 36872.98
+ ***** 
+ ***** 
+NEW MINIMUM: mtry=1  nodesize=5, OOB error=5.956068e+02. (ntrees=700, slope=0.0019)
+ ..... mtry=2  nodesize=5, OOB error=6.033200e+02, ntrees=700, slope=0.0001
+ ..... mtry=3  nodesize=5, OOB error=6.038499e+02, ntrees=1100, slope=0.0004
+ ..... mtry=4  nodesize=5, OOB error=6.059742e+02, ntrees=1300, slope=0.0003
+
+NEW MINIMUM: mtry=1  nodesize=10, OOB error=5.820221e+02. (ntrees=1900, slope=0.0004)
+ ..... mtry=2  nodesize=10, OOB error=5.903634e+02, ntrees=1100, slope=0.0006
+ ..... mtry=3  nodesize=10, OOB error=5.944185e+02, ntrees=2100, slope=0.0006
+ ..... mtry=4  nodesize=10, OOB error=5.970508e+02, ntrees=1300, slope=0.0006
+
+NEW MINIMUM: mtry=1  nodesize=15, OOB error=5.571789e+02. (ntrees=900, slope=0.0003)
+ ..... mtry=2  nodesize=15, OOB error=5.621742e+02, ntrees=1700, slope=0.0004
+ ..... mtry=3  nodesize=15, OOB error=5.696838e+02, ntrees=700, slope=0.0008
+ ..... mtry=4  nodesize=15, OOB error=5.735780e+02, ntrees=700, slope=0.0001
+
+NEW MINIMUM: mtry=1  nodesize=20, OOB error=5.502504e+02. (ntrees=900, slope=0.0008)
+ ..... mtry=2  nodesize=20, OOB error=5.514992e+02, ntrees=900, slope=0.0011
+ ..... mtry=3  nodesize=20, OOB error=5.566585e+02, ntrees=700, slope=0.0008
+ ..... mtry=4  nodesize=20, OOB error=5.609936e+02, ntrees=1100, slope=0.0001
+
+NEW MINIMUM: mtry=1  nodesize=25, OOB error=5.461563e+02. (ntrees=700, slope=0.0001)
+ ..... mtry=2  nodesize=25, OOB error=5.483790e+02, ntrees=900, slope=0.0004
+ ..... mtry=3  nodesize=25, OOB error=5.523258e+02, ntrees=500, slope=0.0008
+ ..... mtry=4  nodesize=25, OOB error=5.548659e+02, ntrees=700, slope=0.0001
+ ..... mtry=1  nodesize=30, OOB error=5.482280e+02, ntrees=1300, slope=0.0002
+
+NEW MINIMUM: mtry=2  nodesize=30, OOB error=5.452786e+02. (ntrees=1300, slope=0.0001)
+ ..... mtry=3  nodesize=30, OOB error=5.498301e+02, ntrees=500, slope=0.0014
+ ..... mtry=4  nodesize=30, OOB error=5.522075e+02, ntrees=700, slope=0.0003
+ ..... mtry=1  nodesize=35, OOB error=5.531107e+02, ntrees=500, slope=0.0002
+
+NEW MINIMUM: mtry=2  nodesize=35, OOB error=5.448537e+02. (ntrees=900, slope=0.0010)
+ ..... mtry=3  nodesize=35, OOB error=5.465798e+02, ntrees=900, slope=0.0011
+ ..... mtry=4  nodesize=35, OOB error=5.503097e+02, ntrees=500, slope=0.0004
+ ..... mtry=1  nodesize=40, OOB error=5.534789e+02, ntrees=500, slope=0.0026
+ ..... mtry=2  nodesize=40, OOB error=5.450264e+02, ntrees=900, slope=0.0003
+ ..... mtry=3  nodesize=40, OOB error=5.480150e+02, ntrees=1300, slope=0.0010
+ ..... mtry=4  nodesize=40, OOB error=5.507550e+02, ntrees=700, slope=0.0006
+ ..... mtry=1  nodesize=45, OOB error=5.566910e+02, ntrees=500, slope=0.0013
+ ..... mtry=2  nodesize=45, OOB error=5.486569e+02, ntrees=500, slope=0.0003
+ ..... mtry=3  nodesize=45, OOB error=5.492649e+02, ntrees=1300, slope=0.0009
+ ..... mtry=4  nodesize=45, OOB error=5.513378e+02, ntrees=500, slope=0.0001
+ ..... mtry=1  nodesize=50, OOB error=5.606778e+02, ntrees=500, slope=0.0002
+ ..... mtry=2  nodesize=50, OOB error=5.486873e+02, ntrees=1100, slope=0.0000
+ ..... mtry=3  nodesize=50, OOB error=5.499445e+02, ntrees=700, slope=0.0008
+ ..... mtry=4  nodesize=50, OOB error=5.541597e+02, ntrees=500, slope=0.0028
+ ..... mtry=1  nodesize=55, OOB error=5.609464e+02, ntrees=500, slope=0.0003
+ ..... mtry=2  nodesize=55, OOB error=5.510324e+02, ntrees=1100, slope=0.0003
+ ..... mtry=3  nodesize=55, OOB error=5.530013e+02, ntrees=500, slope=0.0006
+ ..... mtry=4  nodesize=55, OOB error=5.569528e+02, ntrees=500, slope=0.0003
+ ..... mtry=1  nodesize=60, OOB error=5.659148e+02, ntrees=900, slope=0.0018
+ ..... mtry=2  nodesize=60, OOB error=5.539429e+02, ntrees=1100, slope=0.0017
+ ..... mtry=3  nodesize=60, OOB error=5.579178e+02, ntrees=500, slope=0.0003
+ ..... mtry=4  nodesize=60, OOB error=5.590718e+02, ntrees=900, slope=0.0002
+ ..... mtry=1  nodesize=65, OOB error=5.688452e+02, ntrees=500, slope=0.0015
+ ..... mtry=2  nodesize=65, OOB error=5.556368e+02, ntrees=500, slope=0.0013
+ ..... mtry=3  nodesize=65, OOB error=5.587137e+02, ntrees=500, slope=0.0002
+ ..... mtry=4  nodesize=65, OOB error=5.624110e+02, ntrees=1300, slope=0.0001
+ ..... mtry=1  nodesize=70, OOB error=5.751611e+02, ntrees=900, slope=0.0008
+ ..... mtry=2  nodesize=70, OOB error=5.589408e+02, ntrees=500, slope=0.0023
+ ..... mtry=3  nodesize=70, OOB error=5.627459e+02, ntrees=500, slope=0.0006
+ ..... mtry=4  nodesize=70, OOB error=5.679821e+02, ntrees=700, slope=0.0013
+ ..... mtry=1  nodesize=75, OOB error=5.794071e+02, ntrees=500, slope=0.0036
+ ..... mtry=2  nodesize=75, OOB error=5.608043e+02, ntrees=700, slope=0.0006
+ ..... mtry=3  nodesize=75, OOB error=5.664983e+02, ntrees=500, slope=0.0010
+ ..... mtry=4  nodesize=75, OOB error=5.706331e+02, ntrees=700, slope=0.0021
+
+Running a random forest with 2 variables and 35 nodesize...
+
+ Random Forest finished with 1000 trees.
+6 15879.11 5190.657 
+
+Optimal lambda is 2.225541 with kHKB = 2.230997  ( column 218 of 302 )
+2.225541e+00 
+   0.9999834 
+6 15879.11 5190.657 6738.806 
+
+ kNN: initial k = 6 ... with best k = 5  ( 1 -- 20 )
+
+ ***** 
+ ***** 
+Results for cvno = 6 :: 15879.11 5190.66 6738.81 6196.46 
+
+Totals at cvno = 6 :: 78242.26 38142.03 44876.19 43069.44
+ ***** 
+ ***** 
+NEW MINIMUM: mtry=1  nodesize=5, OOB error=5.901149e+02. (ntrees=700, slope=0.0005)
+ ..... mtry=2  nodesize=5, OOB error=5.962667e+02, ntrees=700, slope=0.0006
+ ..... mtry=3  nodesize=5, OOB error=5.967274e+02, ntrees=900, slope=0.0006
+ ..... mtry=4  nodesize=5, OOB error=5.989062e+02, ntrees=1100, slope=0.0003
+
+NEW MINIMUM: mtry=1  nodesize=10, OOB error=5.760825e+02. (ntrees=900, slope=0.0009)
+ ..... mtry=2  nodesize=10, OOB error=5.834781e+02, ntrees=900, slope=0.0008
+ ..... mtry=3  nodesize=10, OOB error=5.865197e+02, ntrees=1100, slope=0.0004
+ ..... mtry=4  nodesize=10, OOB error=5.882194e+02, ntrees=1900, slope=0.0004
+
+NEW MINIMUM: mtry=1  nodesize=15, OOB error=5.496732e+02. (ntrees=1300, slope=0.0003)
+ ..... mtry=2  nodesize=15, OOB error=5.541995e+02, ntrees=2300, slope=0.0002
+ ..... mtry=3  nodesize=15, OOB error=5.597574e+02, ntrees=2500, slope=0.0002
+ ..... mtry=4  nodesize=15, OOB error=5.645592e+02, ntrees=700, slope=0.0020
+
+NEW MINIMUM: mtry=1  nodesize=20, OOB error=5.418656e+02. (ntrees=900, slope=0.0008)
+ ..... mtry=2  nodesize=20, OOB error=5.442212e+02, ntrees=900, slope=0.0001
+ ..... mtry=3  nodesize=20, OOB error=5.485335e+02, ntrees=900, slope=0.0010
+ ..... mtry=4  nodesize=20, OOB error=5.524502e+02, ntrees=1900, slope=0.0000
+
+NEW MINIMUM: mtry=1  nodesize=25, OOB error=5.400409e+02. (ntrees=500, slope=0.0029)
+
+NEW MINIMUM: mtry=2  nodesize=25, OOB error=5.393060e+02. (ntrees=900, slope=0.0003)
+ ..... mtry=3  nodesize=25, OOB error=5.413372e+02, ntrees=1500, slope=0.0009
+ ..... mtry=4  nodesize=25, OOB error=5.466498e+02, ntrees=1500, slope=0.0000
+ ..... mtry=1  nodesize=30, OOB error=5.416754e+02, ntrees=700, slope=0.0005
+
+NEW MINIMUM: mtry=2  nodesize=30, OOB error=5.369742e+02. (ntrees=900, slope=0.0007)
+ ..... mtry=3  nodesize=30, OOB error=5.403925e+02, ntrees=500, slope=0.0032
+ ..... mtry=4  nodesize=30, OOB error=5.434331e+02, ntrees=2300, slope=0.0001
+ ..... mtry=1  nodesize=35, OOB error=5.425298e+02, ntrees=500, slope=0.0026
+ ..... mtry=2  nodesize=35, OOB error=5.377981e+02, ntrees=900, slope=0.0004
+ ..... mtry=3  nodesize=35, OOB error=5.387037e+02, ntrees=1100, slope=0.0002
+ ..... mtry=4  nodesize=35, OOB error=5.431323e+02, ntrees=500, slope=0.0008
+ ..... mtry=1  nodesize=40, OOB error=5.452006e+02, ntrees=900, slope=0.0010
+ ..... mtry=2  nodesize=40, OOB error=5.385016e+02, ntrees=500, slope=0.0007
+ ..... mtry=3  nodesize=40, OOB error=5.399893e+02, ntrees=1300, slope=0.0008
+ ..... mtry=4  nodesize=40, OOB error=5.450657e+02, ntrees=500, slope=0.0007
+ ..... mtry=1  nodesize=45, OOB error=5.471214e+02, ntrees=2100, slope=0.0003
+ ..... mtry=2  nodesize=45, OOB error=5.407486e+02, ntrees=500, slope=0.0001
+ ..... mtry=3  nodesize=45, OOB error=5.407753e+02, ntrees=1500, slope=0.0002
+ ..... mtry=4  nodesize=45, OOB error=5.450109e+02, ntrees=500, slope=0.0014
+ ..... mtry=1  nodesize=50, OOB error=5.508466e+02, ntrees=1100, slope=0.0008
+ ..... mtry=2  nodesize=50, OOB error=5.405822e+02, ntrees=500, slope=0.0004
+ ..... mtry=3  nodesize=50, OOB error=5.426357e+02, ntrees=1100, slope=0.0007
+ ..... mtry=4  nodesize=50, OOB error=5.470951e+02, ntrees=500, slope=0.0008
+ ..... mtry=1  nodesize=55, OOB error=5.535559e+02, ntrees=900, slope=0.0003
+ ..... mtry=2  nodesize=55, OOB error=5.437139e+02, ntrees=1100, slope=0.0004
+ ..... mtry=3  nodesize=55, OOB error=5.469013e+02, ntrees=500, slope=0.0006
+ ..... mtry=4  nodesize=55, OOB error=5.489721e+02, ntrees=1100, slope=0.0006
+ ..... mtry=1  nodesize=60, OOB error=5.587156e+02, ntrees=900, slope=0.0006
+ ..... mtry=2  nodesize=60, OOB error=5.477393e+02, ntrees=1100, slope=0.0002
+ ..... mtry=3  nodesize=60, OOB error=5.494643e+02, ntrees=1100, slope=0.0008
+ ..... mtry=4  nodesize=60, OOB error=5.521989e+02, ntrees=700, slope=0.0002
+ ..... mtry=1  nodesize=65, OOB error=5.610655e+02, ntrees=500, slope=0.0009
+ ..... mtry=2  nodesize=65, OOB error=5.488623e+02, ntrees=1100, slope=0.0013
+ ..... mtry=3  nodesize=65, OOB error=5.513267e+02, ntrees=1100, slope=0.0007
+ ..... mtry=4  nodesize=65, OOB error=5.551981e+02, ntrees=1300, slope=0.0002
+ ..... mtry=1  nodesize=70, OOB error=5.669331e+02, ntrees=900, slope=0.0002
+ ..... mtry=2  nodesize=70, OOB error=5.515199e+02, ntrees=500, slope=0.0010
+ ..... mtry=3  nodesize=70, OOB error=5.562317e+02, ntrees=900, slope=0.0010
+ ..... mtry=4  nodesize=70, OOB error=5.621970e+02, ntrees=700, slope=0.0002
+ ..... mtry=1  nodesize=75, OOB error=5.695645e+02, ntrees=900, slope=0.0011
+ ..... mtry=2  nodesize=75, OOB error=5.556615e+02, ntrees=700, slope=0.0002
+ ..... mtry=3  nodesize=75, OOB error=5.593417e+02, ntrees=900, slope=0.0003
+ ..... mtry=4  nodesize=75, OOB error=5.656746e+02, ntrees=700, slope=0.0005
+
+Running a random forest with 2 variables and 30 nodesize...
+
+ Random Forest finished with 1000 trees.
+7 17233.33 7067.97 
+
+Optimal lambda is 2.225541 with kHKB = 2.230288  ( column 218 of 302 )
+2.225541e+00 
+   0.9999833 
+7 17233.33 7067.97 9005.362 
+
+ kNN: initial k = 6 ... with best k = 4  ( 1 -- 20 )
+
+ ***** 
+ ***** 
+Results for cvno = 7 :: 17233.33 7067.97 9005.36 7005.18 
+
+Totals at cvno = 7 :: 95475.59 45210 53881.55 50074.62
+ ***** 
+ ***** 
+NEW MINIMUM: mtry=1  nodesize=5, OOB error=5.818680e+02. (ntrees=700, slope=0.0023)
+ ..... mtry=2  nodesize=5, OOB error=5.863080e+02, ntrees=2100, slope=0.0001
+ ..... mtry=3  nodesize=5, OOB error=5.883292e+02, ntrees=1300, slope=0.0004
+ ..... mtry=4  nodesize=5, OOB error=5.933421e+02, ntrees=500, slope=0.0002
+
+NEW MINIMUM: mtry=1  nodesize=10, OOB error=5.662062e+02. (ntrees=1900, slope=0.0008)
+ ..... mtry=2  nodesize=10, OOB error=5.737614e+02, ntrees=1500, slope=0.0000
+ ..... mtry=3  nodesize=10, OOB error=5.782538e+02, ntrees=1500, slope=0.0002
+ ..... mtry=4  nodesize=10, OOB error=5.796654e+02, ntrees=900, slope=0.0003
+
+NEW MINIMUM: mtry=1  nodesize=15, OOB error=5.460744e+02. (ntrees=500, slope=0.0004)
+ ..... mtry=2  nodesize=15, OOB error=5.496348e+02, ntrees=900, slope=0.0002
+ ..... mtry=3  nodesize=15, OOB error=5.543247e+02, ntrees=900, slope=0.0020
+ ..... mtry=4  nodesize=15, OOB error=5.604482e+02, ntrees=700, slope=0.0005
+
+NEW MINIMUM: mtry=1  nodesize=20, OOB error=5.361303e+02. (ntrees=1100, slope=0.0004)
+ ..... mtry=2  nodesize=20, OOB error=5.378134e+02, ntrees=1300, slope=0.0003
+ ..... mtry=3  nodesize=20, OOB error=5.426614e+02, ntrees=700, slope=0.0003
+ ..... mtry=4  nodesize=20, OOB error=5.474070e+02, ntrees=900, slope=0.0008
+ ..... mtry=1  nodesize=25, OOB error=5.369914e+02, ntrees=700, slope=0.0002
+
+NEW MINIMUM: mtry=2  nodesize=25, OOB error=5.333221e+02. (ntrees=700, slope=0.0003)
+ ..... mtry=3  nodesize=25, OOB error=5.371244e+02, ntrees=2100, slope=0.0002
+ ..... mtry=4  nodesize=25, OOB error=5.412289e+02, ntrees=900, slope=0.0007
+ ..... mtry=1  nodesize=30, OOB error=5.340368e+02, ntrees=700, slope=0.0009
+ ..... mtry=2  nodesize=30, OOB error=5.339890e+02, ntrees=500, slope=0.0002
+ ..... mtry=3  nodesize=30, OOB error=5.368912e+02, ntrees=500, slope=0.0015
+ ..... mtry=4  nodesize=30, OOB error=5.412007e+02, ntrees=900, slope=0.0006
+ ..... mtry=1  nodesize=35, OOB error=5.397605e+02, ntrees=900, slope=0.0008
+
+NEW MINIMUM: mtry=2  nodesize=35, OOB error=5.319682e+02. (ntrees=900, slope=0.0005)
+ ..... mtry=3  nodesize=35, OOB error=5.358086e+02, ntrees=700, slope=0.0002
+ ..... mtry=4  nodesize=35, OOB error=5.389311e+02, ntrees=700, slope=0.0007
+ ..... mtry=1  nodesize=40, OOB error=5.397671e+02, ntrees=500, slope=0.0009
+ ..... mtry=2  nodesize=40, OOB error=5.324444e+02, ntrees=900, slope=0.0014
+ ..... mtry=3  nodesize=40, OOB error=5.358046e+02, ntrees=1300, slope=0.0003
+ ..... mtry=4  nodesize=40, OOB error=5.392519e+02, ntrees=500, slope=0.0023
+ ..... mtry=1  nodesize=45, OOB error=5.449882e+02, ntrees=500, slope=0.0008
+ ..... mtry=2  nodesize=45, OOB error=5.342406e+02, ntrees=1900, slope=0.0001
+ ..... mtry=3  nodesize=45, OOB error=5.370676e+02, ntrees=1100, slope=0.0002
+ ..... mtry=4  nodesize=45, OOB error=5.407428e+02, ntrees=500, slope=0.0008
+ ..... mtry=1  nodesize=50, OOB error=5.484536e+02, ntrees=500, slope=0.0019
+ ..... mtry=2  nodesize=50, OOB error=5.374831e+02, ntrees=500, slope=0.0002
+ ..... mtry=3  nodesize=50, OOB error=5.382889e+02, ntrees=1700, slope=0.0002
+ ..... mtry=4  nodesize=50, OOB error=5.422896e+02, ntrees=500, slope=0.0011
+ ..... mtry=1  nodesize=55, OOB error=5.522774e+02, ntrees=500, slope=0.0029
+ ..... mtry=2  nodesize=55, OOB error=5.386184e+02, ntrees=1300, slope=0.0000
+ ..... mtry=3  nodesize=55, OOB error=5.407453e+02, ntrees=500, slope=0.0015
+ ..... mtry=4  nodesize=55, OOB error=5.459531e+02, ntrees=500, slope=0.0005
+ ..... mtry=1  nodesize=60, OOB error=5.562829e+02, ntrees=900, slope=0.0002
+ ..... mtry=2  nodesize=60, OOB error=5.445011e+02, ntrees=500, slope=0.0007
+ ..... mtry=3  nodesize=60, OOB error=5.455614e+02, ntrees=500, slope=0.0003
+ ..... mtry=4  nodesize=60, OOB error=5.474333e+02, ntrees=900, slope=0.0003
+ ..... mtry=1  nodesize=65, OOB error=5.572694e+02, ntrees=500, slope=0.0028
+ ..... mtry=2  nodesize=65, OOB error=5.440065e+02, ntrees=1100, slope=0.0008
+ ..... mtry=3  nodesize=65, OOB error=5.457597e+02, ntrees=2100, slope=0.0002
+ ..... mtry=4  nodesize=65, OOB error=5.500835e+02, ntrees=2100, slope=0.0001
+ ..... mtry=1  nodesize=70, OOB error=5.644161e+02, ntrees=1100, slope=0.0002
+ ..... mtry=2  nodesize=70, OOB error=5.485713e+02, ntrees=500, slope=0.0017
+ ..... mtry=3  nodesize=70, OOB error=5.506957e+02, ntrees=900, slope=0.0005
+ ..... mtry=4  nodesize=70, OOB error=5.566820e+02, ntrees=900, slope=0.0002
+ ..... mtry=1  nodesize=75, OOB error=5.670980e+02, ntrees=500, slope=0.0030
+ ..... mtry=2  nodesize=75, OOB error=5.505403e+02, ntrees=900, slope=0.0002
+ ..... mtry=3  nodesize=75, OOB error=5.545945e+02, ntrees=900, slope=0.0008
+ ..... mtry=4  nodesize=75, OOB error=5.603274e+02, ntrees=900, slope=0.0006
+
+Running a random forest with 2 variables and 35 nodesize...
+
+ Random Forest finished with 1000 trees.
+8 13047.34 6280.891 
+
+Optimal lambda is 2.225541 with kHKB = 2.185194  ( column 218 of 302 )
+2.225541e+00 
+   0.9999833 
+8 13047.34 6280.891 7470.811 
+
+ kNN: initial k = 6 ... with best k = 5  ( 1 -- 20 )
+
+ ***** 
+ ***** 
+Results for cvno = 8 :: 13047.34 6280.89 7470.81 6390 
+
+Totals at cvno = 8 :: 108522.9 51490.89 61352.36 56464.62
+ ***** 
+ ***** 
+NEW MINIMUM: mtry=1  nodesize=5, OOB error=5.782185e+02. (ntrees=700, slope=0.0004)
+ ..... mtry=2  nodesize=5, OOB error=5.865507e+02, ntrees=700, slope=0.0005
+ ..... mtry=3  nodesize=5, OOB error=5.865216e+02, ntrees=1900, slope=0.0005
+ ..... mtry=4  nodesize=5, OOB error=5.899238e+02, ntrees=1100, slope=0.0004
+
+NEW MINIMUM: mtry=1  nodesize=10, OOB error=5.640058e+02. (ntrees=1900, slope=0.0010)
+ ..... mtry=2  nodesize=10, OOB error=5.731534e+02, ntrees=900, slope=0.0019
+ ..... mtry=3  nodesize=10, OOB error=5.781340e+02, ntrees=900, slope=0.0005
+ ..... mtry=4  nodesize=10, OOB error=5.791265e+02, ntrees=700, slope=0.0007
+
+NEW MINIMUM: mtry=1  nodesize=15, OOB error=5.428680e+02. (ntrees=500, slope=0.0020)
+ ..... mtry=2  nodesize=15, OOB error=5.482842e+02, ntrees=900, slope=0.0006
+ ..... mtry=3  nodesize=15, OOB error=5.520756e+02, ntrees=1700, slope=0.0003
+ ..... mtry=4  nodesize=15, OOB error=5.546076e+02, ntrees=700, slope=0.0001
+
+NEW MINIMUM: mtry=1  nodesize=20, OOB error=5.347920e+02. (ntrees=1100, slope=0.0000)
+ ..... mtry=2  nodesize=20, OOB error=5.348285e+02, ntrees=1300, slope=0.0002
+ ..... mtry=3  nodesize=20, OOB error=5.397803e+02, ntrees=1900, slope=0.0008
+ ..... mtry=4  nodesize=20, OOB error=5.450917e+02, ntrees=900, slope=0.0002
+
+NEW MINIMUM: mtry=1  nodesize=25, OOB error=5.306249e+02. (ntrees=700, slope=0.0006)
+ ..... mtry=2  nodesize=25, OOB error=5.314217e+02, ntrees=500, slope=0.0004
+ ..... mtry=3  nodesize=25, OOB error=5.345156e+02, ntrees=900, slope=0.0011
+ ..... mtry=4  nodesize=25, OOB error=5.382875e+02, ntrees=1900, slope=0.0005
+
+NEW MINIMUM: mtry=1  nodesize=30, OOB error=5.304478e+02. (ntrees=700, slope=0.0012)
+
+NEW MINIMUM: mtry=2  nodesize=30, OOB error=5.285368e+02. (ntrees=2100, slope=0.0004)
+ ..... mtry=3  nodesize=30, OOB error=5.342288e+02, ntrees=500, slope=0.0027
+ ..... mtry=4  nodesize=30, OOB error=5.376476e+02, ntrees=900, slope=0.0006
+ ..... mtry=1  nodesize=35, OOB error=5.327250e+02, ntrees=1900, slope=0.0007
+ ..... mtry=2  nodesize=35, OOB error=5.292095e+02, ntrees=1100, slope=0.0006
+ ..... mtry=3  nodesize=35, OOB error=5.327067e+02, ntrees=700, slope=0.0004
+ ..... mtry=4  nodesize=35, OOB error=5.356595e+02, ntrees=500, slope=0.0004
+ ..... mtry=1  nodesize=40, OOB error=5.359606e+02, ntrees=1500, slope=0.0001
+ ..... mtry=2  nodesize=40, OOB error=5.305157e+02, ntrees=500, slope=0.0005
+ ..... mtry=3  nodesize=40, OOB error=5.327993e+02, ntrees=500, slope=0.0000
+ ..... mtry=4  nodesize=40, OOB error=5.369290e+02, ntrees=700, slope=0.0002
+ ..... mtry=1  nodesize=45, OOB error=5.380454e+02, ntrees=1100, slope=0.0002
+ ..... mtry=2  nodesize=45, OOB error=5.327885e+02, ntrees=500, slope=0.0013
+ ..... mtry=3  nodesize=45, OOB error=5.334438e+02, ntrees=1100, slope=0.0003
+ ..... mtry=4  nodesize=45, OOB error=5.383096e+02, ntrees=500, slope=0.0010
+ ..... mtry=1  nodesize=50, OOB error=5.433643e+02, ntrees=1100, slope=0.0003
+ ..... mtry=2  nodesize=50, OOB error=5.326317e+02, ntrees=500, slope=0.0018
+ ..... mtry=3  nodesize=50, OOB error=5.342744e+02, ntrees=1900, slope=0.0000
+ ..... mtry=4  nodesize=50, OOB error=5.393069e+02, ntrees=1300, slope=0.0002
+ ..... mtry=1  nodesize=55, OOB error=5.430761e+02, ntrees=500, slope=0.0043
+ ..... mtry=2  nodesize=55, OOB error=5.363757e+02, ntrees=500, slope=0.0005
+ ..... mtry=3  nodesize=55, OOB error=5.375612e+02, ntrees=1100, slope=0.0018
+ ..... mtry=4  nodesize=55, OOB error=5.416942e+02, ntrees=700, slope=0.0004
+ ..... mtry=1  nodesize=60, OOB error=5.495285e+02, ntrees=500, slope=0.0004
+ ..... mtry=2  nodesize=60, OOB error=5.405297e+02, ntrees=500, slope=0.0008
+ ..... mtry=3  nodesize=60, OOB error=5.404338e+02, ntrees=1300, slope=0.0006
+ ..... mtry=4  nodesize=60, OOB error=5.441212e+02, ntrees=900, slope=0.0002
+ ..... mtry=1  nodesize=65, OOB error=5.502635e+02, ntrees=500, slope=0.0023
+ ..... mtry=2  nodesize=65, OOB error=5.413315e+02, ntrees=500, slope=0.0009
+ ..... mtry=3  nodesize=65, OOB error=5.444550e+02, ntrees=500, slope=0.0012
+ ..... mtry=4  nodesize=65, OOB error=5.478410e+02, ntrees=1300, slope=0.0001
+ ..... mtry=1  nodesize=70, OOB error=5.576392e+02, ntrees=1500, slope=0.0001
+ ..... mtry=2  nodesize=70, OOB error=5.426493e+02, ntrees=500, slope=0.0019
+ ..... mtry=3  nodesize=70, OOB error=5.461868e+02, ntrees=900, slope=0.0003
+ ..... mtry=4  nodesize=70, OOB error=5.521450e+02, ntrees=900, slope=0.0002
+ ..... mtry=1  nodesize=75, OOB error=5.605085e+02, ntrees=500, slope=0.0032
+ ..... mtry=2  nodesize=75, OOB error=5.441955e+02, ntrees=900, slope=0.0002
+ ..... mtry=3  nodesize=75, OOB error=5.493614e+02, ntrees=900, slope=0.0004
+ ..... mtry=4  nodesize=75, OOB error=5.557736e+02, ntrees=700, slope=0.0009
+
+Running a random forest with 2 variables and 30 nodesize...
+
+ Random Forest finished with 2400 trees.
+9 12445.9 7479.081 
+
+Optimal lambda is 2.117 with kHKB = 2.111814  ( column 217 of 302 )
+2.117000e+00 
+    0.999984 
+9 12445.9 7479.081 9732.463 
+
+ kNN: initial k = 9 ... with best k = 7  ( 1 -- 23 )
+
+ ***** 
+ ***** 
+Results for cvno = 9 :: 12445.9 7479.08 9732.46 8586.22 
+
+Totals at cvno = 9 :: 120968.8 58969.97 71084.82 65050.84
+ ***** 
+ ***** 
+NEW MINIMUM: mtry=1  nodesize=5, OOB error=5.577114e+02. (ntrees=700, slope=0.0007)
+ ..... mtry=2  nodesize=5, OOB error=5.648603e+02, ntrees=1500, slope=0.0001
+ ..... mtry=3  nodesize=5, OOB error=5.678124e+02, ntrees=900, slope=0.0001
+ ..... mtry=4  nodesize=5, OOB error=5.682884e+02, ntrees=500, slope=0.0004
+
+NEW MINIMUM: mtry=1  nodesize=10, OOB error=5.460410e+02. (ntrees=1300, slope=0.0001)
+ ..... mtry=2  nodesize=10, OOB error=5.539213e+02, ntrees=1700, slope=0.0010
+ ..... mtry=3  nodesize=10, OOB error=5.563248e+02, ntrees=2900, slope=0.0000
+ ..... mtry=4  nodesize=10, OOB error=5.592233e+02, ntrees=900, slope=0.0006
+
+NEW MINIMUM: mtry=1  nodesize=15, OOB error=5.257886e+02. (ntrees=500, slope=0.0025)
+ ..... mtry=2  nodesize=15, OOB error=5.290465e+02, ntrees=900, slope=0.0002
+ ..... mtry=3  nodesize=15, OOB error=5.336511e+02, ntrees=1300, slope=0.0000
+ ..... mtry=4  nodesize=15, OOB error=5.366899e+02, ntrees=1100, slope=0.0004
+
+NEW MINIMUM: mtry=1  nodesize=20, OOB error=5.192566e+02. (ntrees=1500, slope=0.0001)
+ ..... mtry=2  nodesize=20, OOB error=5.208224e+02, ntrees=900, slope=0.0006
+ ..... mtry=3  nodesize=20, OOB error=5.248882e+02, ntrees=700, slope=0.0008
+ ..... mtry=4  nodesize=20, OOB error=5.270558e+02, ntrees=1100, slope=0.0006
+ ..... mtry=1  nodesize=25, OOB error=5.206626e+02, ntrees=1100, slope=0.0006
+
+NEW MINIMUM: mtry=2  nodesize=25, OOB error=5.172355e+02. (ntrees=1100, slope=0.0005)
+ ..... mtry=3  nodesize=25, OOB error=5.210346e+02, ntrees=700, slope=0.0001
+ ..... mtry=4  nodesize=25, OOB error=5.218752e+02, ntrees=700, slope=0.0001
+ ..... mtry=1  nodesize=30, OOB error=5.228352e+02, ntrees=700, slope=0.0003
+
+NEW MINIMUM: mtry=2  nodesize=30, OOB error=5.152827e+02. (ntrees=1900, slope=0.0002)
+ ..... mtry=3  nodesize=30, OOB error=5.193975e+02, ntrees=900, slope=0.0009
+ ..... mtry=4  nodesize=30, OOB error=5.220267e+02, ntrees=900, slope=0.0010
+ ..... mtry=1  nodesize=35, OOB error=5.275007e+02, ntrees=500, slope=0.0005
+ ..... mtry=2  nodesize=35, OOB error=5.173279e+02, ntrees=900, slope=0.0001
+ ..... mtry=3  nodesize=35, OOB error=5.198459e+02, ntrees=500, slope=0.0014
+ ..... mtry=4  nodesize=35, OOB error=5.234965e+02, ntrees=500, slope=0.0030
+ ..... mtry=1  nodesize=40, OOB error=5.285683e+02, ntrees=1300, slope=0.0002
+ ..... mtry=2  nodesize=40, OOB error=5.182931e+02, ntrees=900, slope=0.0001
+ ..... mtry=3  nodesize=40, OOB error=5.201074e+02, ntrees=1300, slope=0.0000
+ ..... mtry=4  nodesize=40, OOB error=5.240305e+02, ntrees=700, slope=0.0012
+ ..... mtry=1  nodesize=45, OOB error=5.320293e+02, ntrees=900, slope=0.0003
+ ..... mtry=2  nodesize=45, OOB error=5.209484e+02, ntrees=1700, slope=0.0004
+ ..... mtry=3  nodesize=45, OOB error=5.227049e+02, ntrees=900, slope=0.0007
+ ..... mtry=4  nodesize=45, OOB error=5.259991e+02, ntrees=500, slope=0.0014
+ ..... mtry=1  nodesize=50, OOB error=5.389008e+02, ntrees=500, slope=0.0011
+ ..... mtry=2  nodesize=50, OOB error=5.230897e+02, ntrees=1300, slope=0.0002
+ ..... mtry=3  nodesize=50, OOB error=5.271057e+02, ntrees=700, slope=0.0001
+ ..... mtry=4  nodesize=50, OOB error=5.271480e+02, ntrees=700, slope=0.0005
+ ..... mtry=1  nodesize=55, OOB error=5.398992e+02, ntrees=500, slope=0.0001
+ ..... mtry=2  nodesize=55, OOB error=5.275773e+02, ntrees=1100, slope=0.0001
+ ..... mtry=3  nodesize=55, OOB error=5.282721e+02, ntrees=500, slope=0.0002
+ ..... mtry=4  nodesize=55, OOB error=5.317543e+02, ntrees=500, slope=0.0011
+ ..... mtry=1  nodesize=60, OOB error=5.473575e+02, ntrees=500, slope=0.0013
+ ..... mtry=2  nodesize=60, OOB error=5.341821e+02, ntrees=500, slope=0.0001
+ ..... mtry=3  nodesize=60, OOB error=5.314408e+02, ntrees=500, slope=0.0009
+ ..... mtry=4  nodesize=60, OOB error=5.344882e+02, ntrees=500, slope=0.0000
+ ..... mtry=1  nodesize=65, OOB error=5.477094e+02, ntrees=700, slope=0.0003
+ ..... mtry=2  nodesize=65, OOB error=5.322525e+02, ntrees=1100, slope=0.0001
+ ..... mtry=3  nodesize=65, OOB error=5.343011e+02, ntrees=1700, slope=0.0002
+ ..... mtry=4  nodesize=65, OOB error=5.376975e+02, ntrees=2300, slope=0.0002
+ ..... mtry=1  nodesize=70, OOB error=5.547021e+02, ntrees=700, slope=0.0009
+ ..... mtry=2  nodesize=70, OOB error=5.371420e+02, ntrees=500, slope=0.0002
+ ..... mtry=3  nodesize=70, OOB error=5.384193e+02, ntrees=900, slope=0.0007
+ ..... mtry=4  nodesize=70, OOB error=5.440167e+02, ntrees=1100, slope=0.0001
+ ..... mtry=1  nodesize=75, OOB error=5.595380e+02, ntrees=500, slope=0.0029
+ ..... mtry=2  nodesize=75, OOB error=5.400840e+02, ntrees=1300, slope=0.0002
+ ..... mtry=3  nodesize=75, OOB error=5.428259e+02, ntrees=700, slope=0.0015
+ ..... mtry=4  nodesize=75, OOB error=5.480619e+02, ntrees=700, slope=0.0001
+
+Running a random forest with 2 variables and 30 nodesize...
+
+ Random Forest finished with 1400 trees.
+10 12998.06 9002.503 
+
+Optimal lambda is 2.117 with kHKB = 2.127741  ( column 217 of 302 )
+2.117000e+00 
+   0.9999841 
+10 12998.06 9002.503 8745.004 
+
+ kNN: initial k = 6 ... with best k = 4  ( 1 -- 20 )
+
+ ***** 
+ ***** 
+Results for cvno = 10 :: 12998.06 9002.5 8745 12055.09 
+
+Totals at cvno = 10 :: 133966.9 67972.48 79829.83 77105.93
+ ***** 
+ ***** 
+NEW MINIMUM: mtry=1  nodesize=5, OOB error=5.748280e+02. (ntrees=700, slope=0.0000)
+ ..... mtry=2  nodesize=5, OOB error=5.817709e+02, ntrees=700, slope=0.0010
+ ..... mtry=3  nodesize=5, OOB error=5.860889e+02, ntrees=700, slope=0.0010
+ ..... mtry=4  nodesize=5, OOB error=5.838943e+02, ntrees=900, slope=0.0004
+
+NEW MINIMUM: mtry=1  nodesize=10, OOB error=5.611534e+02. (ntrees=500, slope=0.0008)
+ ..... mtry=2  nodesize=10, OOB error=5.674868e+02, ntrees=900, slope=0.0003
+ ..... mtry=3  nodesize=10, OOB error=5.734181e+02, ntrees=1500, slope=0.0000
+ ..... mtry=4  nodesize=10, OOB error=5.757643e+02, ntrees=700, slope=0.0001
+
+NEW MINIMUM: mtry=1  nodesize=15, OOB error=5.387227e+02. (ntrees=500, slope=0.0029)
+ ..... mtry=2  nodesize=15, OOB error=5.420459e+02, ntrees=1300, slope=0.0004
+ ..... mtry=3  nodesize=15, OOB error=5.483147e+02, ntrees=900, slope=0.0005
+ ..... mtry=4  nodesize=15, OOB error=5.536991e+02, ntrees=900, slope=0.0004
+
+NEW MINIMUM: mtry=1  nodesize=20, OOB error=5.290502e+02. (ntrees=2100, slope=0.0001)
+ ..... mtry=2  nodesize=20, OOB error=5.321306e+02, ntrees=900, slope=0.0014
+ ..... mtry=3  nodesize=20, OOB error=5.372816e+02, ntrees=700, slope=0.0011
+ ..... mtry=4  nodesize=20, OOB error=5.407036e+02, ntrees=900, slope=0.0005
+ ..... mtry=1  nodesize=25, OOB error=5.298783e+02, ntrees=1100, slope=0.0021
+
+NEW MINIMUM: mtry=2  nodesize=25, OOB error=5.289437e+02. (ntrees=1100, slope=0.0016)
+ ..... mtry=3  nodesize=25, OOB error=5.314502e+02, ntrees=900, slope=0.0012
+ ..... mtry=4  nodesize=25, OOB error=5.361539e+02, ntrees=900, slope=0.0002
+ ..... mtry=1  nodesize=30, OOB error=5.289723e+02, ntrees=700, slope=0.0001
+
+NEW MINIMUM: mtry=2  nodesize=30, OOB error=5.284884e+02. (ntrees=500, slope=0.0025)
+ ..... mtry=3  nodesize=30, OOB error=5.303877e+02, ntrees=900, slope=0.0008
+ ..... mtry=4  nodesize=30, OOB error=5.345920e+02, ntrees=900, slope=0.0012
+ ..... mtry=1  nodesize=35, OOB error=5.351535e+02, ntrees=500, slope=0.0007
+
+NEW MINIMUM: mtry=2  nodesize=35, OOB error=5.280732e+02. (ntrees=1100, slope=0.0014)
+ ..... mtry=3  nodesize=35, OOB error=5.290333e+02, ntrees=500, slope=0.0023
+ ..... mtry=4  nodesize=35, OOB error=5.332904e+02, ntrees=500, slope=0.0014
+ ..... mtry=1  nodesize=40, OOB error=5.360049e+02, ntrees=1100, slope=0.0005
+ ..... mtry=2  nodesize=40, OOB error=5.284310e+02, ntrees=1300, slope=0.0004
+ ..... mtry=3  nodesize=40, OOB error=5.300481e+02, ntrees=1900, slope=0.0004
+ ..... mtry=4  nodesize=40, OOB error=5.340611e+02, ntrees=700, slope=0.0009
+ ..... mtry=1  nodesize=45, OOB error=5.386318e+02, ntrees=1900, slope=0.0004
+ ..... mtry=2  nodesize=45, OOB error=5.305935e+02, ntrees=1300, slope=0.0001
+ ..... mtry=3  nodesize=45, OOB error=5.314110e+02, ntrees=1100, slope=0.0001
+ ..... mtry=4  nodesize=45, OOB error=5.361010e+02, ntrees=500, slope=0.0013
+ ..... mtry=1  nodesize=50, OOB error=5.431354e+02, ntrees=500, slope=0.0035
+ ..... mtry=2  nodesize=50, OOB error=5.328031e+02, ntrees=500, slope=0.0003
+ ..... mtry=3  nodesize=50, OOB error=5.358475e+02, ntrees=1100, slope=0.0004
+ ..... mtry=4  nodesize=50, OOB error=5.378334e+02, ntrees=700, slope=0.0002
+ ..... mtry=1  nodesize=55, OOB error=5.477569e+02, ntrees=500, slope=0.0031
+ ..... mtry=2  nodesize=55, OOB error=5.357450e+02, ntrees=500, slope=0.0020
+ ..... mtry=3  nodesize=55, OOB error=5.376284e+02, ntrees=500, slope=0.0008
+ ..... mtry=4  nodesize=55, OOB error=5.406680e+02, ntrees=500, slope=0.0009
+ ..... mtry=1  nodesize=60, OOB error=5.515675e+02, ntrees=500, slope=0.0001
+ ..... mtry=2  nodesize=60, OOB error=5.421472e+02, ntrees=500, slope=0.0009
+ ..... mtry=3  nodesize=60, OOB error=5.400110e+02, ntrees=1300, slope=0.0002
+ ..... mtry=4  nodesize=60, OOB error=5.437288e+02, ntrees=700, slope=0.0007
+ ..... mtry=1  nodesize=65, OOB error=5.525106e+02, ntrees=1300, slope=0.0012
+ ..... mtry=2  nodesize=65, OOB error=5.421390e+02, ntrees=500, slope=0.0001
+ ..... mtry=3  nodesize=65, OOB error=5.449676e+02, ntrees=500, slope=0.0005
+ ..... mtry=4  nodesize=65, OOB error=5.486045e+02, ntrees=500, slope=0.0002
+ ..... mtry=1  nodesize=70, OOB error=5.587694e+02, ntrees=900, slope=0.0004
+ ..... mtry=2  nodesize=70, OOB error=5.446033e+02, ntrees=500, slope=0.0010
+ ..... mtry=3  nodesize=70, OOB error=5.470505e+02, ntrees=1100, slope=0.0001
+ ..... mtry=4  nodesize=70, OOB error=5.516069e+02, ntrees=900, slope=0.0001
+ ..... mtry=1  nodesize=75, OOB error=5.631396e+02, ntrees=500, slope=0.0015
+ ..... mtry=2  nodesize=75, OOB error=5.466930e+02, ntrees=700, slope=0.0005
+ ..... mtry=3  nodesize=75, OOB error=5.501040e+02, ntrees=500, slope=0.0008
+ ..... mtry=4  nodesize=75, OOB error=5.558610e+02, ntrees=1300, slope=0.0007
+
+Running a random forest with 2 variables and 35 nodesize...
+
+ Random Forest finished with 1000 trees.
+11 8115.749 4600.912 
+
+Optimal lambda is 2.117 with kHKB = 2.159276  ( column 217 of 302 )
+2.117000e+00 
+    0.999984 
+11 8115.749 4600.912 5192.206 
+
+ kNN: initial k = 9 ... with best k = 4  ( 1 -- 23 )
+
+ ***** 
+ ***** 
+Results for cvno = 11 :: 8115.75 4600.91 5192.21 5756.94 
+
+Totals at cvno = 11 :: 142082.6 72573.39 85022.03 82862.87
+ ***** 
+ ***** 
+NEW MINIMUM: mtry=1  nodesize=5, OOB error=5.842889e+02. (ntrees=1700, slope=0.0005)
+ ..... mtry=2  nodesize=5, OOB error=5.907930e+02, ntrees=1900, slope=0.0007
+ ..... mtry=3  nodesize=5, OOB error=5.918744e+02, ntrees=900, slope=0.0000
+ ..... mtry=4  nodesize=5, OOB error=5.929005e+02, ntrees=900, slope=0.0003
+
+NEW MINIMUM: mtry=1  nodesize=10, OOB error=5.693808e+02. (ntrees=500, slope=0.0001)
+ ..... mtry=2  nodesize=10, OOB error=5.770884e+02, ntrees=1300, slope=0.0012
+ ..... mtry=3  nodesize=10, OOB error=5.813297e+02, ntrees=2100, slope=0.0001
+ ..... mtry=4  nodesize=10, OOB error=5.841035e+02, ntrees=700, slope=0.0009
+
+NEW MINIMUM: mtry=1  nodesize=15, OOB error=5.466955e+02. (ntrees=500, slope=0.0042)
+ ..... mtry=2  nodesize=15, OOB error=5.491192e+02, ntrees=1300, slope=0.0008
+ ..... mtry=3  nodesize=15, OOB error=5.565534e+02, ntrees=700, slope=0.0010
+ ..... mtry=4  nodesize=15, OOB error=5.578809e+02, ntrees=700, slope=0.0009
+
+NEW MINIMUM: mtry=1  nodesize=20, OOB error=5.373981e+02. (ntrees=500, slope=0.0011)
+ ..... mtry=2  nodesize=20, OOB error=5.401734e+02, ntrees=900, slope=0.0003
+ ..... mtry=3  nodesize=20, OOB error=5.458318e+02, ntrees=900, slope=0.0007
+ ..... mtry=4  nodesize=20, OOB error=5.475232e+02, ntrees=900, slope=0.0006
+
+NEW MINIMUM: mtry=1  nodesize=25, OOB error=5.358789e+02. (ntrees=1100, slope=0.0002)
+
+NEW MINIMUM: mtry=2  nodesize=25, OOB error=5.345508e+02. (ntrees=500, slope=0.0003)
+ ..... mtry=3  nodesize=25, OOB error=5.387276e+02, ntrees=900, slope=0.0009
+ ..... mtry=4  nodesize=25, OOB error=5.418275e+02, ntrees=900, slope=0.0008
+ ..... mtry=1  nodesize=30, OOB error=5.354059e+02, ntrees=1100, slope=0.0004
+
+NEW MINIMUM: mtry=2  nodesize=30, OOB error=5.325540e+02. (ntrees=700, slope=0.0007)
+ ..... mtry=3  nodesize=30, OOB error=5.367627e+02, ntrees=500, slope=0.0020
+ ..... mtry=4  nodesize=30, OOB error=5.411743e+02, ntrees=500, slope=0.0002
+ ..... mtry=1  nodesize=35, OOB error=5.387253e+02, ntrees=1500, slope=0.0005
+ ..... mtry=2  nodesize=35, OOB error=5.341651e+02, ntrees=1500, slope=0.0002
+ ..... mtry=3  nodesize=35, OOB error=5.355511e+02, ntrees=500, slope=0.0017
+ ..... mtry=4  nodesize=35, OOB error=5.382985e+02, ntrees=500, slope=0.0008
+ ..... mtry=1  nodesize=40, OOB error=5.414556e+02, ntrees=900, slope=0.0012
+ ..... mtry=2  nodesize=40, OOB error=5.332018e+02, ntrees=500, slope=0.0016
+ ..... mtry=3  nodesize=40, OOB error=5.357315e+02, ntrees=1700, slope=0.0001
+ ..... mtry=4  nodesize=40, OOB error=5.396194e+02, ntrees=700, slope=0.0003
+ ..... mtry=1  nodesize=45, OOB error=5.439657e+02, ntrees=500, slope=0.0024
+ ..... mtry=2  nodesize=45, OOB error=5.362668e+02, ntrees=500, slope=0.0000
+ ..... mtry=3  nodesize=45, OOB error=5.377539e+02, ntrees=500, slope=0.0008
+ ..... mtry=4  nodesize=45, OOB error=5.432613e+02, ntrees=500, slope=0.0003
+ ..... mtry=1  nodesize=50, OOB error=5.448283e+02, ntrees=900, slope=0.0010
+ ..... mtry=2  nodesize=50, OOB error=5.376626e+02, ntrees=900, slope=0.0009
+ ..... mtry=3  nodesize=50, OOB error=5.406679e+02, ntrees=1700, slope=0.0000
+ ..... mtry=4  nodesize=50, OOB error=5.426347e+02, ntrees=500, slope=0.0006
+ ..... mtry=1  nodesize=55, OOB error=5.494710e+02, ntrees=2500, slope=0.0002
+ ..... mtry=2  nodesize=55, OOB error=5.392516e+02, ntrees=1100, slope=0.0003
+ ..... mtry=3  nodesize=55, OOB error=5.431928e+02, ntrees=500, slope=0.0008
+ ..... mtry=4  nodesize=55, OOB error=5.452193e+02, ntrees=700, slope=0.0010
+ ..... mtry=1  nodesize=60, OOB error=5.545377e+02, ntrees=900, slope=0.0007
+ ..... mtry=2  nodesize=60, OOB error=5.455103e+02, ntrees=500, slope=0.0028
+ ..... mtry=3  nodesize=60, OOB error=5.440775e+02, ntrees=1300, slope=0.0003
+ ..... mtry=4  nodesize=60, OOB error=5.498090e+02, ntrees=1100, slope=0.0005
+ ..... mtry=1  nodesize=65, OOB error=5.579960e+02, ntrees=500, slope=0.0012
+ ..... mtry=2  nodesize=65, OOB error=5.463596e+02, ntrees=500, slope=0.0015
+ ..... mtry=3  nodesize=65, OOB error=5.490321e+02, ntrees=700, slope=0.0021
+ ..... mtry=4  nodesize=65, OOB error=5.534489e+02, ntrees=500, slope=0.0007
+ ..... mtry=1  nodesize=70, OOB error=5.640697e+02, ntrees=900, slope=0.0002
+ ..... mtry=2  nodesize=70, OOB error=5.492741e+02, ntrees=500, slope=0.0010
+ ..... mtry=3  nodesize=70, OOB error=5.531321e+02, ntrees=900, slope=0.0001
+ ..... mtry=4  nodesize=70, OOB error=5.578665e+02, ntrees=1100, slope=0.0006
+ ..... mtry=1  nodesize=75, OOB error=5.668149e+02, ntrees=500, slope=0.0008
+ ..... mtry=2  nodesize=75, OOB error=5.506040e+02, ntrees=700, slope=0.0010
+ ..... mtry=3  nodesize=75, OOB error=5.550176e+02, ntrees=700, slope=0.0013
+ ..... mtry=4  nodesize=75, OOB error=5.624691e+02, ntrees=900, slope=0.0009
+
+Running a random forest with 2 variables and 30 nodesize...
+
+ Random Forest finished with 1000 trees.
+12 9570.707 4010.596 
+
+Optimal lambda is 2.225541 with kHKB = 2.227512  ( column 218 of 302 )
+2.225541e+00 
+   0.9999832 
+12 9570.707 4010.596 4773.696 
+
+ kNN: initial k = 6 ... with best k = 5  ( 1 -- 20 )
+
+ ***** 
+ ***** 
+Results for cvno = 12 :: 9570.71 4010.6 4773.7 5481.35 
+
+Totals at cvno = 12 :: 151653.3 76583.98 89795.73 88344.21
+ ***** 
+ ***** 
+NEW MINIMUM: mtry=1  nodesize=5, OOB error=5.686259e+02. (ntrees=1100, slope=0.0010)
+ ..... mtry=2  nodesize=5, OOB error=5.769399e+02, ntrees=1100, slope=0.0005
+ ..... mtry=3  nodesize=5, OOB error=5.771554e+02, ntrees=2700, slope=0.0006
+ ..... mtry=4  nodesize=5, OOB error=5.796484e+02, ntrees=500, slope=0.0010
+
+NEW MINIMUM: mtry=1  nodesize=10, OOB error=5.567918e+02. (ntrees=700, slope=0.0008)
+ ..... mtry=2  nodesize=10, OOB error=5.629715e+02, ntrees=700, slope=0.0001
+ ..... mtry=3  nodesize=10, OOB error=5.680649e+02, ntrees=2100, slope=0.0001
+ ..... mtry=4  nodesize=10, OOB error=5.691458e+02, ntrees=700, slope=0.0004
+
+NEW MINIMUM: mtry=1  nodesize=15, OOB error=5.339836e+02. (ntrees=500, slope=0.0025)
+ ..... mtry=2  nodesize=15, OOB error=5.405246e+02, ntrees=500, slope=0.0009
+ ..... mtry=3  nodesize=15, OOB error=5.450388e+02, ntrees=700, slope=0.0004
+ ..... mtry=4  nodesize=15, OOB error=5.486741e+02, ntrees=900, slope=0.0004
+
+NEW MINIMUM: mtry=1  nodesize=20, OOB error=5.293200e+02. (ntrees=500, slope=0.0001)
+
+NEW MINIMUM: mtry=2  nodesize=20, OOB error=5.288569e+02. (ntrees=500, slope=0.0006)
+ ..... mtry=3  nodesize=20, OOB error=5.357334e+02, ntrees=500, slope=0.0001
+ ..... mtry=4  nodesize=20, OOB error=5.379455e+02, ntrees=1100, slope=0.0008
+ ..... mtry=1  nodesize=25, OOB error=5.293093e+02, ntrees=500, slope=0.0002
+
+NEW MINIMUM: mtry=2  nodesize=25, OOB error=5.255026e+02. (ntrees=500, slope=0.0007)
+ ..... mtry=3  nodesize=25, OOB error=5.306864e+02, ntrees=500, slope=0.0022
+ ..... mtry=4  nodesize=25, OOB error=5.331026e+02, ntrees=900, slope=0.0008
+ ..... mtry=1  nodesize=30, OOB error=5.284836e+02, ntrees=700, slope=0.0000
+ ..... mtry=2  nodesize=30, OOB error=5.261689e+02, ntrees=1300, slope=0.0001
+ ..... mtry=3  nodesize=30, OOB error=5.286219e+02, ntrees=900, slope=0.0014
+ ..... mtry=4  nodesize=30, OOB error=5.326390e+02, ntrees=900, slope=0.0011
+ ..... mtry=1  nodesize=35, OOB error=5.353496e+02, ntrees=500, slope=0.0027
+ ..... mtry=2  nodesize=35, OOB error=5.263226e+02, ntrees=1100, slope=0.0004
+ ..... mtry=3  nodesize=35, OOB error=5.272982e+02, ntrees=500, slope=0.0006
+ ..... mtry=4  nodesize=35, OOB error=5.314263e+02, ntrees=900, slope=0.0015
+ ..... mtry=1  nodesize=40, OOB error=5.335019e+02, ntrees=1500, slope=0.0008
+ ..... mtry=2  nodesize=40, OOB error=5.271804e+02, ntrees=500, slope=0.0006
+ ..... mtry=3  nodesize=40, OOB error=5.277625e+02, ntrees=900, slope=0.0004
+ ..... mtry=4  nodesize=40, OOB error=5.327422e+02, ntrees=700, slope=0.0013
+ ..... mtry=1  nodesize=45, OOB error=5.371127e+02, ntrees=500, slope=0.0003
+ ..... mtry=2  nodesize=45, OOB error=5.293507e+02, ntrees=700, slope=0.0002
+ ..... mtry=3  nodesize=45, OOB error=5.308654e+02, ntrees=500, slope=0.0009
+ ..... mtry=4  nodesize=45, OOB error=5.346551e+02, ntrees=500, slope=0.0015
+ ..... mtry=1  nodesize=50, OOB error=5.420208e+02, ntrees=500, slope=0.0029
+ ..... mtry=2  nodesize=50, OOB error=5.315532e+02, ntrees=500, slope=0.0007
+ ..... mtry=3  nodesize=50, OOB error=5.338298e+02, ntrees=1100, slope=0.0011
+ ..... mtry=4  nodesize=50, OOB error=5.360508e+02, ntrees=700, slope=0.0002
+ ..... mtry=1  nodesize=55, OOB error=5.455040e+02, ntrees=2300, slope=0.0003
+ ..... mtry=2  nodesize=55, OOB error=5.342968e+02, ntrees=700, slope=0.0011
+ ..... mtry=3  nodesize=55, OOB error=5.357643e+02, ntrees=500, slope=0.0017
+ ..... mtry=4  nodesize=55, OOB error=5.385876e+02, ntrees=500, slope=0.0002
+ ..... mtry=1  nodesize=60, OOB error=5.506363e+02, ntrees=900, slope=0.0011
+ ..... mtry=2  nodesize=60, OOB error=5.373525e+02, ntrees=1500, slope=0.0002
+ ..... mtry=3  nodesize=60, OOB error=5.396607e+02, ntrees=500, slope=0.0012
+ ..... mtry=4  nodesize=60, OOB error=5.425819e+02, ntrees=700, slope=0.0007
+ ..... mtry=1  nodesize=65, OOB error=5.523969e+02, ntrees=1900, slope=0.0001
+ ..... mtry=2  nodesize=65, OOB error=5.406542e+02, ntrees=500, slope=0.0015
+ ..... mtry=3  nodesize=65, OOB error=5.426585e+02, ntrees=700, slope=0.0005
+ ..... mtry=4  nodesize=65, OOB error=5.478337e+02, ntrees=700, slope=0.0013
+ ..... mtry=1  nodesize=70, OOB error=5.596128e+02, ntrees=1100, slope=0.0008
+ ..... mtry=2  nodesize=70, OOB error=5.432509e+02, ntrees=500, slope=0.0017
+ ..... mtry=3  nodesize=70, OOB error=5.470459e+02, ntrees=1500, slope=0.0006
+ ..... mtry=4  nodesize=70, OOB error=5.514174e+02, ntrees=1100, slope=0.0000
+ ..... mtry=1  nodesize=75, OOB error=5.627419e+02, ntrees=900, slope=0.0001
+ ..... mtry=2  nodesize=75, OOB error=5.460946e+02, ntrees=700, slope=0.0006
+ ..... mtry=3  nodesize=75, OOB error=5.490991e+02, ntrees=500, slope=0.0004
+ ..... mtry=4  nodesize=75, OOB error=5.555253e+02, ntrees=500, slope=0.0001
+
+Running a random forest with 2 variables and 25 nodesize...
+
+ Random Forest finished with 1600 trees.
+13 7943.976 5254.402 
+
+Optimal lambda is 2.117 with kHKB = 2.145661  ( column 217 of 302 )
+2.117000e+00 
+    0.999984 
+13 7943.976 5254.402 6160.333 
+
+ kNN: initial k = 6 ... with best k = 4  ( 1 -- 20 )
+
+ ***** 
+ ***** 
+Results for cvno = 13 :: 7943.98 5254.4 6160.33 6919.35 
+
+Totals at cvno = 13 :: 159597.3 81838.39 95956.06 95263.56
+ ***** 
+ ***** 
+NEW MINIMUM: mtry=1  nodesize=5, OOB error=5.711769e+02. (ntrees=2700, slope=0.0000)
+ ..... mtry=2  nodesize=5, OOB error=5.800710e+02, ntrees=1500, slope=0.0003
+ ..... mtry=3  nodesize=5, OOB error=5.820577e+02, ntrees=900, slope=0.0000
+ ..... mtry=4  nodesize=5, OOB error=5.843511e+02, ntrees=700, slope=0.0013
+
+NEW MINIMUM: mtry=1  nodesize=10, OOB error=5.569033e+02. (ntrees=500, slope=0.0009)
+ ..... mtry=2  nodesize=10, OOB error=5.685945e+02, ntrees=700, slope=0.0000
+ ..... mtry=3  nodesize=10, OOB error=5.727494e+02, ntrees=1100, slope=0.0003
+ ..... mtry=4  nodesize=10, OOB error=5.740470e+02, ntrees=700, slope=0.0001
+
+NEW MINIMUM: mtry=1  nodesize=15, OOB error=5.361770e+02. (ntrees=500, slope=0.0046)
+ ..... mtry=2  nodesize=15, OOB error=5.412483e+02, ntrees=500, slope=0.0011
+ ..... mtry=3  nodesize=15, OOB error=5.480603e+02, ntrees=700, slope=0.0005
+ ..... mtry=4  nodesize=15, OOB error=5.506830e+02, ntrees=900, slope=0.0003
+
+NEW MINIMUM: mtry=1  nodesize=20, OOB error=5.283898e+02. (ntrees=1100, slope=0.0004)
+ ..... mtry=2  nodesize=20, OOB error=5.301176e+02, ntrees=500, slope=0.0013
+ ..... mtry=3  nodesize=20, OOB error=5.380571e+02, ntrees=500, slope=0.0015
+ ..... mtry=4  nodesize=20, OOB error=5.397713e+02, ntrees=900, slope=0.0012
+
+NEW MINIMUM: mtry=1  nodesize=25, OOB error=5.270968e+02. (ntrees=1500, slope=0.0003)
+ ..... mtry=2  nodesize=25, OOB error=5.271921e+02, ntrees=500, slope=0.0002
+ ..... mtry=3  nodesize=25, OOB error=5.305783e+02, ntrees=900, slope=0.0010
+ ..... mtry=4  nodesize=25, OOB error=5.334215e+02, ntrees=700, slope=0.0013
+ ..... mtry=1  nodesize=30, OOB error=5.281836e+02, ntrees=900, slope=0.0012
+
+NEW MINIMUM: mtry=2  nodesize=30, OOB error=5.238476e+02. (ntrees=500, slope=0.0018)
+ ..... mtry=3  nodesize=30, OOB error=5.279523e+02, ntrees=500, slope=0.0028
+ ..... mtry=4  nodesize=30, OOB error=5.315708e+02, ntrees=1300, slope=0.0003
+ ..... mtry=1  nodesize=35, OOB error=5.317920e+02, ntrees=500, slope=0.0025
+ ..... mtry=2  nodesize=35, OOB error=5.260593e+02, ntrees=1100, slope=0.0005
+ ..... mtry=3  nodesize=35, OOB error=5.265506e+02, ntrees=500, slope=0.0048
+ ..... mtry=4  nodesize=35, OOB error=5.290734e+02, ntrees=500, slope=0.0001
+ ..... mtry=1  nodesize=40, OOB error=5.345070e+02, ntrees=500, slope=0.0000
+ ..... mtry=2  nodesize=40, OOB error=5.264638e+02, ntrees=500, slope=0.0010
+ ..... mtry=3  nodesize=40, OOB error=5.286155e+02, ntrees=500, slope=0.0027
+ ..... mtry=4  nodesize=40, OOB error=5.310009e+02, ntrees=500, slope=0.0003
+ ..... mtry=1  nodesize=45, OOB error=5.343127e+02, ntrees=500, slope=0.0035
+ ..... mtry=2  nodesize=45, OOB error=5.270317e+02, ntrees=500, slope=0.0016
+ ..... mtry=3  nodesize=45, OOB error=5.281497e+02, ntrees=500, slope=0.0006
+ ..... mtry=4  nodesize=45, OOB error=5.334263e+02, ntrees=500, slope=0.0026
+ ..... mtry=1  nodesize=50, OOB error=5.386734e+02, ntrees=500, slope=0.0032
+ ..... mtry=2  nodesize=50, OOB error=5.300871e+02, ntrees=500, slope=0.0008
+ ..... mtry=3  nodesize=50, OOB error=5.309842e+02, ntrees=900, slope=0.0003
+ ..... mtry=4  nodesize=50, OOB error=5.348142e+02, ntrees=500, slope=0.0016
+ ..... mtry=1  nodesize=55, OOB error=5.427861e+02, ntrees=1100, slope=0.0004
+ ..... mtry=2  nodesize=55, OOB error=5.314772e+02, ntrees=1100, slope=0.0005
+ ..... mtry=3  nodesize=55, OOB error=5.345487e+02, ntrees=500, slope=0.0019
+ ..... mtry=4  nodesize=55, OOB error=5.369203e+02, ntrees=500, slope=0.0009
+ ..... mtry=1  nodesize=60, OOB error=5.473908e+02, ntrees=500, slope=0.0015
+ ..... mtry=2  nodesize=60, OOB error=5.358875e+02, ntrees=500, slope=0.0019
+ ..... mtry=3  nodesize=60, OOB error=5.355065e+02, ntrees=1900, slope=0.0003
+ ..... mtry=4  nodesize=60, OOB error=5.401395e+02, ntrees=500, slope=0.0015
+ ..... mtry=1  nodesize=65, OOB error=5.487908e+02, ntrees=500, slope=0.0031
+ ..... mtry=2  nodesize=65, OOB error=5.368901e+02, ntrees=500, slope=0.0016
+ ..... mtry=3  nodesize=65, OOB error=5.397902e+02, ntrees=500, slope=0.0006
+ ..... mtry=4  nodesize=65, OOB error=5.436979e+02, ntrees=500, slope=0.0004
+ ..... mtry=1  nodesize=70, OOB error=5.562730e+02, ntrees=1100, slope=0.0004
+ ..... mtry=2  nodesize=70, OOB error=5.411766e+02, ntrees=500, slope=0.0024
+ ..... mtry=3  nodesize=70, OOB error=5.429750e+02, ntrees=700, slope=0.0003
+ ..... mtry=4  nodesize=70, OOB error=5.485998e+02, ntrees=500, slope=0.0010
+ ..... mtry=1  nodesize=75, OOB error=5.582788e+02, ntrees=500, slope=0.0019
+ ..... mtry=2  nodesize=75, OOB error=5.403976e+02, ntrees=500, slope=0.0015
+ ..... mtry=3  nodesize=75, OOB error=5.462670e+02, ntrees=700, slope=0.0019
+ ..... mtry=4  nodesize=75, OOB error=5.513817e+02, ntrees=500, slope=0.0001
+
+Running a random forest with 2 variables and 30 nodesize...
+
+ Random Forest finished with 1000 trees.
+14 11419.51 7726.071 
+
+Optimal lambda is 2.117 with kHKB = 2.092276  ( column 217 of 302 )
+2.117000e+00 
+   0.9999841 
+14 11419.51 7726.071 9814.583 
+
+ kNN: initial k = 6 ... with best k = 4  ( 1 -- 20 )
+
+ ***** 
+ ***** 
+Results for cvno = 14 :: 11419.51 7726.07 9814.58 8799.44 
+
+Totals at cvno = 14 :: 171016.8 89564.46 105770.6 104063
+ ***** 
+ ***** 
+NEW MINIMUM: mtry=1  nodesize=5, OOB error=5.594318e+02. (ntrees=1300, slope=0.0004)
+ ..... mtry=2  nodesize=5, OOB error=5.652521e+02, ntrees=900, slope=0.0002
+ ..... mtry=3  nodesize=5, OOB error=5.700648e+02, ntrees=900, slope=0.0006
+ ..... mtry=4  nodesize=5, OOB error=5.673066e+02, ntrees=700, slope=0.0002
+
+NEW MINIMUM: mtry=1  nodesize=10, OOB error=5.455366e+02. (ntrees=900, slope=0.0007)
+ ..... mtry=2  nodesize=10, OOB error=5.552709e+02, ntrees=700, slope=0.0001
+ ..... mtry=3  nodesize=10, OOB error=5.572244e+02, ntrees=1100, slope=0.0013
+ ..... mtry=4  nodesize=10, OOB error=5.593925e+02, ntrees=700, slope=0.0006
+
+NEW MINIMUM: mtry=1  nodesize=15, OOB error=5.268296e+02. (ntrees=500, slope=0.0017)
+ ..... mtry=2  nodesize=15, OOB error=5.307799e+02, ntrees=500, slope=0.0032
+ ..... mtry=3  nodesize=15, OOB error=5.343892e+02, ntrees=900, slope=0.0002
+ ..... mtry=4  nodesize=15, OOB error=5.373074e+02, ntrees=1100, slope=0.0000
+
+NEW MINIMUM: mtry=1  nodesize=20, OOB error=5.212624e+02. (ntrees=500, slope=0.0017)
+
+NEW MINIMUM: mtry=2  nodesize=20, OOB error=5.208317e+02. (ntrees=1300, slope=0.0002)
+ ..... mtry=3  nodesize=20, OOB error=5.265648e+02, ntrees=500, slope=0.0030
+ ..... mtry=4  nodesize=20, OOB error=5.275493e+02, ntrees=1100, slope=0.0005
+
+NEW MINIMUM: mtry=1  nodesize=25, OOB error=5.181416e+02. (ntrees=900, slope=0.0013)
+ ..... mtry=2  nodesize=25, OOB error=5.192503e+02, ntrees=500, slope=0.0030
+ ..... mtry=3  nodesize=25, OOB error=5.209163e+02, ntrees=700, slope=0.0007
+ ..... mtry=4  nodesize=25, OOB error=5.230865e+02, ntrees=700, slope=0.0004
+ ..... mtry=1  nodesize=30, OOB error=5.203686e+02, ntrees=700, slope=0.0004
+ ..... mtry=2  nodesize=30, OOB error=5.181558e+02, ntrees=500, slope=0.0028
+ ..... mtry=3  nodesize=30, OOB error=5.198804e+02, ntrees=500, slope=0.0025
+ ..... mtry=4  nodesize=30, OOB error=5.221400e+02, ntrees=500, slope=0.0007
+ ..... mtry=1  nodesize=35, OOB error=5.252662e+02, ntrees=500, slope=0.0048
+ ..... mtry=2  nodesize=35, OOB error=5.183081e+02, ntrees=700, slope=0.0002
+ ..... mtry=3  nodesize=35, OOB error=5.188309e+02, ntrees=500, slope=0.0065
+ ..... mtry=4  nodesize=35, OOB error=5.226741e+02, ntrees=500, slope=0.0019
+ ..... mtry=1  nodesize=40, OOB error=5.274479e+02, ntrees=500, slope=0.0026
+ ..... mtry=2  nodesize=40, OOB error=5.187454e+02, ntrees=500, slope=0.0012
+ ..... mtry=3  nodesize=40, OOB error=5.216140e+02, ntrees=500, slope=0.0025
+ ..... mtry=4  nodesize=40, OOB error=5.225372e+02, ntrees=500, slope=0.0015
+ ..... mtry=1  nodesize=45, OOB error=5.304809e+02, ntrees=1300, slope=0.0002
+ ..... mtry=2  nodesize=45, OOB error=5.206085e+02, ntrees=500, slope=0.0010
+ ..... mtry=3  nodesize=45, OOB error=5.234526e+02, ntrees=500, slope=0.0017
+ ..... mtry=4  nodesize=45, OOB error=5.251304e+02, ntrees=500, slope=0.0032
+ ..... mtry=1  nodesize=50, OOB error=5.353523e+02, ntrees=500, slope=0.0030
+ ..... mtry=2  nodesize=50, OOB error=5.241633e+02, ntrees=700, slope=0.0004
+ ..... mtry=3  nodesize=50, OOB error=5.261221e+02, ntrees=900, slope=0.0001
+ ..... mtry=4  nodesize=50, OOB error=5.283399e+02, ntrees=500, slope=0.0018
+ ..... mtry=1  nodesize=55, OOB error=5.406010e+02, ntrees=500, slope=0.0013
+ ..... mtry=2  nodesize=55, OOB error=5.257515e+02, ntrees=500, slope=0.0002
+ ..... mtry=3  nodesize=55, OOB error=5.294745e+02, ntrees=700, slope=0.0003
+ ..... mtry=4  nodesize=55, OOB error=5.325181e+02, ntrees=500, slope=0.0015
+ ..... mtry=1  nodesize=60, OOB error=5.431557e+02, ntrees=500, slope=0.0016
+ ..... mtry=2  nodesize=60, OOB error=5.316271e+02, ntrees=500, slope=0.0022
+ ..... mtry=3  nodesize=60, OOB error=5.331945e+02, ntrees=1100, slope=0.0003
+ ..... mtry=4  nodesize=60, OOB error=5.353286e+02, ntrees=500, slope=0.0001
+ ..... mtry=1  nodesize=65, OOB error=5.446836e+02, ntrees=500, slope=0.0031
+ ..... mtry=2  nodesize=65, OOB error=5.323977e+02, ntrees=500, slope=0.0011
+ ..... mtry=3  nodesize=65, OOB error=5.361124e+02, ntrees=500, slope=0.0002
+ ..... mtry=4  nodesize=65, OOB error=5.407241e+02, ntrees=500, slope=0.0016
+ ..... mtry=1  nodesize=70, OOB error=5.538907e+02, ntrees=500, slope=0.0001
+ ..... mtry=2  nodesize=70, OOB error=5.373390e+02, ntrees=500, slope=0.0038
+ ..... mtry=3  nodesize=70, OOB error=5.405910e+02, ntrees=900, slope=0.0002
+ ..... mtry=4  nodesize=70, OOB error=5.450483e+02, ntrees=500, slope=0.0013
+ ..... mtry=1  nodesize=75, OOB error=5.572808e+02, ntrees=500, slope=0.0023
+ ..... mtry=2  nodesize=75, OOB error=5.388061e+02, ntrees=900, slope=0.0002
+ ..... mtry=3  nodesize=75, OOB error=5.428201e+02, ntrees=700, slope=0.0013
+ ..... mtry=4  nodesize=75, OOB error=5.486694e+02, ntrees=500, slope=0.0007
+
+Running a random forest with 1 variables and 25 nodesize...
+
+ Random Forest finished with 1000 trees.
+15 10615.26 8655.403 
+
+Optimal lambda is 2.117 with kHKB = 2.169559  ( column 217 of 302 )
+2.117000e+00 
+   0.9999839 
+15 10615.26 8655.403 7255.342 
+
+ kNN: initial k = 6 ... with best k = 5  ( 1 -- 20 )
+
+ ***** 
+ ***** 
+Results for cvno = 15 :: 10615.26 8655.4 7255.34 10588.73 
+
+Totals at cvno = 15 :: 181632.1 98219.86 113026 114651.7
+ ***** 
+ ***** 
+NEW MINIMUM: mtry=1  nodesize=5, OOB error=5.778373e+02. (ntrees=500, slope=0.0000)
+ ..... mtry=2  nodesize=5, OOB error=5.839080e+02, ntrees=1500, slope=0.0008
+ ..... mtry=3  nodesize=5, OOB error=5.842309e+02, ntrees=1700, slope=0.0002
+ ..... mtry=4  nodesize=5, OOB error=5.861529e+02, ntrees=700, slope=0.0012
+
+NEW MINIMUM: mtry=1  nodesize=10, OOB error=5.627198e+02. (ntrees=700, slope=0.0008)
+ ..... mtry=2  nodesize=10, OOB error=5.703954e+02, ntrees=1100, slope=0.0004
+ ..... mtry=3  nodesize=10, OOB error=5.731211e+02, ntrees=1100, slope=0.0004
+ ..... mtry=4  nodesize=10, OOB error=5.774749e+02, ntrees=900, slope=0.0020
+
+NEW MINIMUM: mtry=1  nodesize=15, OOB error=5.405535e+02. (ntrees=500, slope=0.0037)
+ ..... mtry=2  nodesize=15, OOB error=5.436133e+02, ntrees=1300, slope=0.0002
+ ..... mtry=3  nodesize=15, OOB error=5.492923e+02, ntrees=1300, slope=0.0015
+ ..... mtry=4  nodesize=15, OOB error=5.534038e+02, ntrees=700, slope=0.0010
+
+NEW MINIMUM: mtry=1  nodesize=20, OOB error=5.310001e+02. (ntrees=1500, slope=0.0001)
+ ..... mtry=2  nodesize=20, OOB error=5.331023e+02, ntrees=500, slope=0.0021
+ ..... mtry=3  nodesize=20, OOB error=5.399094e+02, ntrees=500, slope=0.0018
+ ..... mtry=4  nodesize=20, OOB error=5.415431e+02, ntrees=500, slope=0.0003
+
+NEW MINIMUM: mtry=1  nodesize=25, OOB error=5.302016e+02. (ntrees=1300, slope=0.0013)
+
+NEW MINIMUM: mtry=2  nodesize=25, OOB error=5.292854e+02. (ntrees=500, slope=0.0013)
+ ..... mtry=3  nodesize=25, OOB error=5.324322e+02, ntrees=1500, slope=0.0004
+ ..... mtry=4  nodesize=25, OOB error=5.361977e+02, ntrees=700, slope=0.0003
+ ..... mtry=1  nodesize=30, OOB error=5.312156e+02, ntrees=500, slope=0.0008
+
+NEW MINIMUM: mtry=2  nodesize=30, OOB error=5.277804e+02. (ntrees=500, slope=0.0005)
+ ..... mtry=3  nodesize=30, OOB error=5.318386e+02, ntrees=500, slope=0.0019
+ ..... mtry=4  nodesize=30, OOB error=5.342162e+02, ntrees=900, slope=0.0010
+ ..... mtry=1  nodesize=35, OOB error=5.344882e+02, ntrees=900, slope=0.0004
+
+NEW MINIMUM: mtry=2  nodesize=35, OOB error=5.276465e+02. (ntrees=700, slope=0.0003)
+ ..... mtry=3  nodesize=35, OOB error=5.304652e+02, ntrees=500, slope=0.0038
+ ..... mtry=4  nodesize=35, OOB error=5.337685e+02, ntrees=700, slope=0.0006
+ ..... mtry=1  nodesize=40, OOB error=5.396788e+02, ntrees=500, slope=0.0024
+ ..... mtry=2  nodesize=40, OOB error=5.282535e+02, ntrees=500, slope=0.0002
+ ..... mtry=3  nodesize=40, OOB error=5.323675e+02, ntrees=500, slope=0.0005
+ ..... mtry=4  nodesize=40, OOB error=5.361770e+02, ntrees=500, slope=0.0006
+ ..... mtry=1  nodesize=45, OOB error=5.392118e+02, ntrees=500, slope=0.0012
+ ..... mtry=2  nodesize=45, OOB error=5.303732e+02, ntrees=500, slope=0.0000
+ ..... mtry=3  nodesize=45, OOB error=5.326903e+02, ntrees=900, slope=0.0000
+ ..... mtry=4  nodesize=45, OOB error=5.376813e+02, ntrees=500, slope=0.0011
+ ..... mtry=1  nodesize=50, OOB error=5.429529e+02, ntrees=500, slope=0.0022
+ ..... mtry=2  nodesize=50, OOB error=5.332500e+02, ntrees=1500, slope=0.0003
+ ..... mtry=3  nodesize=50, OOB error=5.365165e+02, ntrees=900, slope=0.0002
+ ..... mtry=4  nodesize=50, OOB error=5.404890e+02, ntrees=500, slope=0.0011
+ ..... mtry=1  nodesize=55, OOB error=5.475644e+02, ntrees=500, slope=0.0003
+ ..... mtry=2  nodesize=55, OOB error=5.349516e+02, ntrees=500, slope=0.0007
+ ..... mtry=3  nodesize=55, OOB error=5.389564e+02, ntrees=500, slope=0.0017
+ ..... mtry=4  nodesize=55, OOB error=5.432791e+02, ntrees=500, slope=0.0004
+ ..... mtry=1  nodesize=60, OOB error=5.504813e+02, ntrees=1100, slope=0.0004
+ ..... mtry=2  nodesize=60, OOB error=5.411691e+02, ntrees=500, slope=0.0029
+ ..... mtry=3  nodesize=60, OOB error=5.427872e+02, ntrees=500, slope=0.0007
+ ..... mtry=4  nodesize=60, OOB error=5.460197e+02, ntrees=700, slope=0.0005
+ ..... mtry=1  nodesize=65, OOB error=5.533477e+02, ntrees=500, slope=0.0014
+ ..... mtry=2  nodesize=65, OOB error=5.413668e+02, ntrees=500, slope=0.0026
+ ..... mtry=3  nodesize=65, OOB error=5.461468e+02, ntrees=700, slope=0.0003
+ ..... mtry=4  nodesize=65, OOB error=5.509849e+02, ntrees=500, slope=0.0017
+ ..... mtry=1  nodesize=70, OOB error=5.591220e+02, ntrees=500, slope=0.0000
+ ..... mtry=2  nodesize=70, OOB error=5.456170e+02, ntrees=500, slope=0.0026
+ ..... mtry=3  nodesize=70, OOB error=5.504386e+02, ntrees=900, slope=0.0001
+ ..... mtry=4  nodesize=70, OOB error=5.552391e+02, ntrees=500, slope=0.0006
+ ..... mtry=1  nodesize=75, OOB error=5.622699e+02, ntrees=500, slope=0.0039
+ ..... mtry=2  nodesize=75, OOB error=5.459068e+02, ntrees=700, slope=0.0024
+ ..... mtry=3  nodesize=75, OOB error=5.527861e+02, ntrees=500, slope=0.0010
+ ..... mtry=4  nodesize=75, OOB error=5.588722e+02, ntrees=500, slope=0.0004
+
+Running a random forest with 2 variables and 35 nodesize...
+
+ Random Forest finished with 1200 trees.
+16 8501.222 5308.831 
+
+Optimal lambda is 2.225541 with kHKB = 2.178404  ( column 218 of 302 )
+2.225541e+00 
+   0.9999833 
+16 8501.222 5308.831 6087.793 
+
+ kNN: initial k = 3 ... with best k = 4  ( 1 -- 17 )
+
+ ***** 
+ ***** 
+Results for cvno = 16 :: 8501.22 5308.83 6087.79 6321.18 
+
+Totals at cvno = 16 :: 190133.3 103528.7 119113.8 120972.9
+ ***** 
+ ***** 
+NEW MINIMUM: mtry=1  nodesize=5, OOB error=5.792728e+02. (ntrees=500, slope=0.0030)
+ ..... mtry=2  nodesize=5, OOB error=5.864882e+02, ntrees=900, slope=0.0001
+ ..... mtry=3  nodesize=5, OOB error=5.869533e+02, ntrees=1500, slope=0.0011
+ ..... mtry=4  nodesize=5, OOB error=5.916461e+02, ntrees=700, slope=0.0003
+
+NEW MINIMUM: mtry=1  nodesize=10, OOB error=5.661558e+02. (ntrees=500, slope=0.0012)
+ ..... mtry=2  nodesize=10, OOB error=5.747948e+02, ntrees=700, slope=0.0020
+ ..... mtry=3  nodesize=10, OOB error=5.782769e+02, ntrees=700, slope=0.0004
+ ..... mtry=4  nodesize=10, OOB error=5.802738e+02, ntrees=900, slope=0.0012
+
+NEW MINIMUM: mtry=1  nodesize=15, OOB error=5.432156e+02. (ntrees=500, slope=0.0037)
+ ..... mtry=2  nodesize=15, OOB error=5.457590e+02, ntrees=900, slope=0.0009
+ ..... mtry=3  nodesize=15, OOB error=5.507811e+02, ntrees=900, slope=0.0002
+ ..... mtry=4  nodesize=15, OOB error=5.548306e+02, ntrees=1100, slope=0.0003
+
+NEW MINIMUM: mtry=1  nodesize=20, OOB error=5.320249e+02. (ntrees=1300, slope=0.0000)
+ ..... mtry=2  nodesize=20, OOB error=5.352832e+02, ntrees=500, slope=0.0012
+ ..... mtry=3  nodesize=20, OOB error=5.396739e+02, ntrees=500, slope=0.0014
+ ..... mtry=4  nodesize=20, OOB error=5.453847e+02, ntrees=500, slope=0.0000
+
+NEW MINIMUM: mtry=1  nodesize=25, OOB error=5.317084e+02. (ntrees=500, slope=0.0007)
+
+NEW MINIMUM: mtry=2  nodesize=25, OOB error=5.310895e+02. (ntrees=500, slope=0.0031)
+ ..... mtry=3  nodesize=25, OOB error=5.347408e+02, ntrees=500, slope=0.0015
+ ..... mtry=4  nodesize=25, OOB error=5.382025e+02, ntrees=500, slope=0.0021
+ ..... mtry=1  nodesize=30, OOB error=5.333189e+02, ntrees=500, slope=0.0000
+
+NEW MINIMUM: mtry=2  nodesize=30, OOB error=5.307778e+02. (ntrees=500, slope=0.0035)
+ ..... mtry=3  nodesize=30, OOB error=5.319012e+02, ntrees=500, slope=0.0032
+ ..... mtry=4  nodesize=30, OOB error=5.365129e+02, ntrees=500, slope=0.0005
+ ..... mtry=1  nodesize=35, OOB error=5.357450e+02, ntrees=500, slope=0.0020
+
+NEW MINIMUM: mtry=2  nodesize=35, OOB error=5.282554e+02. (ntrees=1100, slope=0.0002)
+ ..... mtry=3  nodesize=35, OOB error=5.295321e+02, ntrees=500, slope=0.0017
+ ..... mtry=4  nodesize=35, OOB error=5.340714e+02, ntrees=500, slope=0.0027
+ ..... mtry=1  nodesize=40, OOB error=5.366187e+02, ntrees=500, slope=0.0001
+ ..... mtry=2  nodesize=40, OOB error=5.289521e+02, ntrees=900, slope=0.0000
+ ..... mtry=3  nodesize=40, OOB error=5.323714e+02, ntrees=500, slope=0.0028
+ ..... mtry=4  nodesize=40, OOB error=5.362105e+02, ntrees=500, slope=0.0027
+ ..... mtry=1  nodesize=45, OOB error=5.387124e+02, ntrees=900, slope=0.0005
+ ..... mtry=2  nodesize=45, OOB error=5.324360e+02, ntrees=500, slope=0.0008
+ ..... mtry=3  nodesize=45, OOB error=5.337323e+02, ntrees=500, slope=0.0001
+ ..... mtry=4  nodesize=45, OOB error=5.368917e+02, ntrees=500, slope=0.0043
+ ..... mtry=1  nodesize=50, OOB error=5.436065e+02, ntrees=500, slope=0.0045
+ ..... mtry=2  nodesize=50, OOB error=5.331483e+02, ntrees=500, slope=0.0005
+ ..... mtry=3  nodesize=50, OOB error=5.354782e+02, ntrees=900, slope=0.0001
+ ..... mtry=4  nodesize=50, OOB error=5.387322e+02, ntrees=500, slope=0.0024
+ ..... mtry=1  nodesize=55, OOB error=5.480152e+02, ntrees=500, slope=0.0002
+ ..... mtry=2  nodesize=55, OOB error=5.354136e+02, ntrees=500, slope=0.0028
+ ..... mtry=3  nodesize=55, OOB error=5.384753e+02, ntrees=500, slope=0.0003
+ ..... mtry=4  nodesize=55, OOB error=5.411915e+02, ntrees=500, slope=0.0022
+ ..... mtry=1  nodesize=60, OOB error=5.520000e+02, ntrees=1100, slope=0.0004
+ ..... mtry=2  nodesize=60, OOB error=5.402364e+02, ntrees=500, slope=0.0016
+ ..... mtry=3  nodesize=60, OOB error=5.411749e+02, ntrees=900, slope=0.0002
+ ..... mtry=4  nodesize=60, OOB error=5.445451e+02, ntrees=500, slope=0.0005
+ ..... mtry=1  nodesize=65, OOB error=5.539608e+02, ntrees=500, slope=0.0039
+ ..... mtry=2  nodesize=65, OOB error=5.418702e+02, ntrees=500, slope=0.0026
+ ..... mtry=3  nodesize=65, OOB error=5.444464e+02, ntrees=500, slope=0.0012
+ ..... mtry=4  nodesize=65, OOB error=5.482936e+02, ntrees=500, slope=0.0031
+ ..... mtry=1  nodesize=70, OOB error=5.620714e+02, ntrees=1100, slope=0.0003
+ ..... mtry=2  nodesize=70, OOB error=5.450224e+02, ntrees=500, slope=0.0010
+ ..... mtry=3  nodesize=70, OOB error=5.479069e+02, ntrees=700, slope=0.0004
+ ..... mtry=4  nodesize=70, OOB error=5.535786e+02, ntrees=500, slope=0.0007
+ ..... mtry=1  nodesize=75, OOB error=5.627686e+02, ntrees=500, slope=0.0021
+ ..... mtry=2  nodesize=75, OOB error=5.453139e+02, ntrees=500, slope=0.0000
+ ..... mtry=3  nodesize=75, OOB error=5.508537e+02, ntrees=700, slope=0.0010
+ ..... mtry=4  nodesize=75, OOB error=5.576203e+02, ntrees=500, slope=0.0010
+
+Running a random forest with 2 variables and 35 nodesize...
+
+ Random Forest finished with 1200 trees.
+17 9330.196 5465.313 
+
+Optimal lambda is 2.117 with kHKB = 2.134365  ( column 217 of 302 )
+2.117000e+00 
+   0.9999842 
+17 9330.196 5465.313 6048.107 
+
+ kNN: initial k = 6 ... with best k = 4  ( 1 -- 20 )
+
+ ***** 
+ ***** 
+Results for cvno = 17 :: 9330.2 5465.31 6048.11 6382.89 
+
+Totals at cvno = 17 :: 199463.5 108994 125161.9 127355.8
+ ***** 
+ ***** 
+NEW MINIMUM: mtry=1  nodesize=5, OOB error=5.760718e+02. (ntrees=1100, slope=0.0006)
+ ..... mtry=2  nodesize=5, OOB error=5.834694e+02, ntrees=1100, slope=0.0006
+ ..... mtry=3  nodesize=5, OOB error=5.851195e+02, ntrees=900, slope=0.0003
+ ..... mtry=4  nodesize=5, OOB error=5.848536e+02, ntrees=500, slope=0.0015
+
+NEW MINIMUM: mtry=1  nodesize=10, OOB error=5.641025e+02. (ntrees=500, slope=0.0027)
+ ..... mtry=2  nodesize=10, OOB error=5.717088e+02, ntrees=700, slope=0.0002
+ ..... mtry=3  nodesize=10, OOB error=5.738857e+02, ntrees=1100, slope=0.0010
+ ..... mtry=4  nodesize=10, OOB error=5.765884e+02, ntrees=900, slope=0.0009
+
+NEW MINIMUM: mtry=1  nodesize=15, OOB error=5.401345e+02. (ntrees=500, slope=0.0038)
+ ..... mtry=2  nodesize=15, OOB error=5.446760e+02, ntrees=500, slope=0.0001
+ ..... mtry=3  nodesize=15, OOB error=5.500079e+02, ntrees=500, slope=0.0014
+ ..... mtry=4  nodesize=15, OOB error=5.538514e+02, ntrees=500, slope=0.0004
+
+NEW MINIMUM: mtry=1  nodesize=20, OOB error=5.322961e+02. (ntrees=1700, slope=0.0004)
+ ..... mtry=2  nodesize=20, OOB error=5.339093e+02, ntrees=500, slope=0.0029
+ ..... mtry=3  nodesize=20, OOB error=5.400593e+02, ntrees=500, slope=0.0004
+ ..... mtry=4  nodesize=20, OOB error=5.422297e+02, ntrees=1100, slope=0.0010
+
+NEW MINIMUM: mtry=1  nodesize=25, OOB error=5.320419e+02. (ntrees=500, slope=0.0005)
+
+NEW MINIMUM: mtry=2  nodesize=25, OOB error=5.285321e+02. (ntrees=500, slope=0.0024)
+ ..... mtry=3  nodesize=25, OOB error=5.335525e+02, ntrees=700, slope=0.0002
+ ..... mtry=4  nodesize=25, OOB error=5.368597e+02, ntrees=500, slope=0.0012
+ ..... mtry=1  nodesize=30, OOB error=5.319025e+02, ntrees=1100, slope=0.0003
+
+NEW MINIMUM: mtry=2  nodesize=30, OOB error=5.281134e+02. (ntrees=500, slope=0.0023)
+ ..... mtry=3  nodesize=30, OOB error=5.334121e+02, ntrees=500, slope=0.0036
+ ..... mtry=4  nodesize=30, OOB error=5.365460e+02, ntrees=500, slope=0.0009
+ ..... mtry=1  nodesize=35, OOB error=5.328988e+02, ntrees=500, slope=0.0000
+ ..... mtry=2  nodesize=35, OOB error=5.301887e+02, ntrees=500, slope=0.0026
+ ..... mtry=3  nodesize=35, OOB error=5.318011e+02, ntrees=500, slope=0.0049
+ ..... mtry=4  nodesize=35, OOB error=5.355684e+02, ntrees=500, slope=0.0038
+ ..... mtry=1  nodesize=40, OOB error=5.387961e+02, ntrees=500, slope=0.0006
+ ..... mtry=2  nodesize=40, OOB error=5.288649e+02, ntrees=500, slope=0.0010
+ ..... mtry=3  nodesize=40, OOB error=5.326734e+02, ntrees=500, slope=0.0034
+ ..... mtry=4  nodesize=40, OOB error=5.372042e+02, ntrees=500, slope=0.0031
+ ..... mtry=1  nodesize=45, OOB error=5.379298e+02, ntrees=500, slope=0.0008
+ ..... mtry=2  nodesize=45, OOB error=5.337622e+02, ntrees=500, slope=0.0002
+ ..... mtry=3  nodesize=45, OOB error=5.335512e+02, ntrees=1300, slope=0.0011
+ ..... mtry=4  nodesize=45, OOB error=5.362751e+02, ntrees=500, slope=0.0033
+ ..... mtry=1  nodesize=50, OOB error=5.438322e+02, ntrees=500, slope=0.0016
+ ..... mtry=2  nodesize=50, OOB error=5.330982e+02, ntrees=900, slope=0.0003
+ ..... mtry=3  nodesize=50, OOB error=5.358583e+02, ntrees=1300, slope=0.0007
+ ..... mtry=4  nodesize=50, OOB error=5.405046e+02, ntrees=500, slope=0.0020
+ ..... mtry=1  nodesize=55, OOB error=5.466905e+02, ntrees=500, slope=0.0030
+ ..... mtry=2  nodesize=55, OOB error=5.355180e+02, ntrees=500, slope=0.0020
+ ..... mtry=3  nodesize=55, OOB error=5.390967e+02, ntrees=500, slope=0.0013
+ ..... mtry=4  nodesize=55, OOB error=5.429300e+02, ntrees=500, slope=0.0011
+ ..... mtry=1  nodesize=60, OOB error=5.500436e+02, ntrees=500, slope=0.0007
+ ..... mtry=2  nodesize=60, OOB error=5.392577e+02, ntrees=500, slope=0.0019
+ ..... mtry=3  nodesize=60, OOB error=5.429083e+02, ntrees=500, slope=0.0013
+ ..... mtry=4  nodesize=60, OOB error=5.466449e+02, ntrees=500, slope=0.0008
+ ..... mtry=1  nodesize=65, OOB error=5.541970e+02, ntrees=500, slope=0.0024
+ ..... mtry=2  nodesize=65, OOB error=5.434506e+02, ntrees=500, slope=0.0034
+ ..... mtry=3  nodesize=65, OOB error=5.480781e+02, ntrees=500, slope=0.0020
+ ..... mtry=4  nodesize=65, OOB error=5.509959e+02, ntrees=500, slope=0.0012
+ ..... mtry=1  nodesize=70, OOB error=5.609741e+02, ntrees=500, slope=0.0016
+ ..... mtry=2  nodesize=70, OOB error=5.447543e+02, ntrees=500, slope=0.0014
+ ..... mtry=3  nodesize=70, OOB error=5.484806e+02, ntrees=900, slope=0.0005
+ ..... mtry=4  nodesize=70, OOB error=5.559376e+02, ntrees=900, slope=0.0007
+ ..... mtry=1  nodesize=75, OOB error=5.622185e+02, ntrees=500, slope=0.0026
+ ..... mtry=2  nodesize=75, OOB error=5.477804e+02, ntrees=700, slope=0.0006
+ ..... mtry=3  nodesize=75, OOB error=5.520623e+02, ntrees=700, slope=0.0012
+ ..... mtry=4  nodesize=75, OOB error=5.582483e+02, ntrees=900, slope=0.0005
+
+Running a random forest with 2 variables and 30 nodesize...
+
+ Random Forest finished with 1000 trees.
+18 10044.84 5597.86 
+
+Optimal lambda is 2.225541 with kHKB = 2.200469  ( column 218 of 302 )
+2.225541e+00 
+   0.9999834 
+18 10044.84 5597.86 5212.031 
+
+ kNN: initial k = 6 ... with best k = 4  ( 1 -- 20 )
+
+ ***** 
+ ***** 
+Results for cvno = 18 :: 10044.84 5597.86 5212.03 5934.65 
+
+Totals at cvno = 18 :: 209508.3 114591.9 130373.9 133290.5
+ ***** 
+ ***** 
+NEW MINIMUM: mtry=1  nodesize=5, OOB error=5.841912e+02. (ntrees=1300, slope=0.0008)
+ ..... mtry=2  nodesize=5, OOB error=5.919758e+02, ntrees=1100, slope=0.0014
+ ..... mtry=3  nodesize=5, OOB error=5.943636e+02, ntrees=1100, slope=0.0006
+ ..... mtry=4  nodesize=5, OOB error=5.956295e+02, ntrees=500, slope=0.0022
+
+NEW MINIMUM: mtry=1  nodesize=10, OOB error=5.685745e+02. (ntrees=500, slope=0.0036)
+ ..... mtry=2  nodesize=10, OOB error=5.790521e+02, ntrees=1100, slope=0.0001
+ ..... mtry=3  nodesize=10, OOB error=5.844980e+02, ntrees=700, slope=0.0000
+ ..... mtry=4  nodesize=10, OOB error=5.853685e+02, ntrees=700, slope=0.0008
+
+NEW MINIMUM: mtry=1  nodesize=15, OOB error=5.499163e+02. (ntrees=500, slope=0.0008)
+ ..... mtry=2  nodesize=15, OOB error=5.513477e+02, ntrees=500, slope=0.0035
+ ..... mtry=3  nodesize=15, OOB error=5.578188e+02, ntrees=500, slope=0.0003
+ ..... mtry=4  nodesize=15, OOB error=5.617090e+02, ntrees=500, slope=0.0023
+
+NEW MINIMUM: mtry=1  nodesize=20, OOB error=5.399807e+02. (ntrees=1500, slope=0.0008)
+ ..... mtry=2  nodesize=20, OOB error=5.402427e+02, ntrees=500, slope=0.0012
+ ..... mtry=3  nodesize=20, OOB error=5.474679e+02, ntrees=500, slope=0.0006
+ ..... mtry=4  nodesize=20, OOB error=5.509795e+02, ntrees=500, slope=0.0006
+
+NEW MINIMUM: mtry=1  nodesize=25, OOB error=5.389068e+02. (ntrees=500, slope=0.0009)
+ ..... mtry=2  nodesize=25, OOB error=5.390112e+02, ntrees=500, slope=0.0048
+ ..... mtry=3  nodesize=25, OOB error=5.409166e+02, ntrees=500, slope=0.0010
+ ..... mtry=4  nodesize=25, OOB error=5.458880e+02, ntrees=500, slope=0.0018
+ ..... mtry=1  nodesize=30, OOB error=5.407854e+02, ntrees=500, slope=0.0010
+
+NEW MINIMUM: mtry=2  nodesize=30, OOB error=5.361851e+02. (ntrees=500, slope=0.0032)
+ ..... mtry=3  nodesize=30, OOB error=5.409879e+02, ntrees=500, slope=0.0059
+ ..... mtry=4  nodesize=30, OOB error=5.430917e+02, ntrees=900, slope=0.0012
+ ..... mtry=1  nodesize=35, OOB error=5.417876e+02, ntrees=500, slope=0.0009
+
+NEW MINIMUM: mtry=2  nodesize=35, OOB error=5.351267e+02. (ntrees=2500, slope=0.0004)
+ ..... mtry=3  nodesize=35, OOB error=5.374018e+02, ntrees=500, slope=0.0024
+ ..... mtry=4  nodesize=35, OOB error=5.422136e+02, ntrees=500, slope=0.0025
+ ..... mtry=1  nodesize=40, OOB error=5.462819e+02, ntrees=500, slope=0.0014
+ ..... mtry=2  nodesize=40, OOB error=5.382520e+02, ntrees=500, slope=0.0033
+ ..... mtry=3  nodesize=40, OOB error=5.392893e+02, ntrees=500, slope=0.0025
+ ..... mtry=4  nodesize=40, OOB error=5.426195e+02, ntrees=500, slope=0.0021
+ ..... mtry=1  nodesize=45, OOB error=5.474216e+02, ntrees=500, slope=0.0013
+ ..... mtry=2  nodesize=45, OOB error=5.407518e+02, ntrees=500, slope=0.0015
+ ..... mtry=3  nodesize=45, OOB error=5.405856e+02, ntrees=500, slope=0.0021
+ ..... mtry=4  nodesize=45, OOB error=5.427578e+02, ntrees=500, slope=0.0037
+ ..... mtry=1  nodesize=50, OOB error=5.509617e+02, ntrees=500, slope=0.0057
+ ..... mtry=2  nodesize=50, OOB error=5.412613e+02, ntrees=500, slope=0.0001
+ ..... mtry=3  nodesize=50, OOB error=5.419433e+02, ntrees=700, slope=0.0003
+ ..... mtry=4  nodesize=50, OOB error=5.457516e+02, ntrees=500, slope=0.0025
+ ..... mtry=1  nodesize=55, OOB error=5.576045e+02, ntrees=500, slope=0.0027
+ ..... mtry=2  nodesize=55, OOB error=5.420698e+02, ntrees=500, slope=0.0008
+ ..... mtry=3  nodesize=55, OOB error=5.432811e+02, ntrees=900, slope=0.0001
+ ..... mtry=4  nodesize=55, OOB error=5.475856e+02, ntrees=500, slope=0.0008
+ ..... mtry=1  nodesize=60, OOB error=5.581247e+02, ntrees=500, slope=0.0018
+ ..... mtry=2  nodesize=60, OOB error=5.475044e+02, ntrees=500, slope=0.0035
+ ..... mtry=3  nodesize=60, OOB error=5.483854e+02, ntrees=500, slope=0.0030
+ ..... mtry=4  nodesize=60, OOB error=5.512682e+02, ntrees=500, slope=0.0016
+ ..... mtry=1  nodesize=65, OOB error=5.619895e+02, ntrees=500, slope=0.0032
+ ..... mtry=2  nodesize=65, OOB error=5.503127e+02, ntrees=500, slope=0.0023
+ ..... mtry=3  nodesize=65, OOB error=5.522122e+02, ntrees=500, slope=0.0012
+ ..... mtry=4  nodesize=65, OOB error=5.555136e+02, ntrees=500, slope=0.0025
+ ..... mtry=1  nodesize=70, OOB error=5.689167e+02, ntrees=500, slope=0.0015
+ ..... mtry=2  nodesize=70, OOB error=5.509522e+02, ntrees=500, slope=0.0030
+ ..... mtry=3  nodesize=70, OOB error=5.546442e+02, ntrees=900, slope=0.0006
+ ..... mtry=4  nodesize=70, OOB error=5.600283e+02, ntrees=500, slope=0.0005
+ ..... mtry=1  nodesize=75, OOB error=5.709373e+02, ntrees=1100, slope=0.0016
+ ..... mtry=2  nodesize=75, OOB error=5.540065e+02, ntrees=500, slope=0.0000
+ ..... mtry=3  nodesize=75, OOB error=5.567629e+02, ntrees=700, slope=0.0002
+ ..... mtry=4  nodesize=75, OOB error=5.643188e+02, ntrees=500, slope=0.0024
+
+Running a random forest with 2 variables and 35 nodesize...
+
+ Random Forest finished with 1000 trees.
+19 11653.68 4509.478 
+
+Optimal lambda is 2.225541 with kHKB = 2.253184  ( column 218 of 302 )
+2.225541e+00 
+   0.9999832 
+19 11653.68 4509.478 5216.3 
+
+ kNN: initial k = 6 ... with best k = 4  ( 1 -- 20 )
+
+ ***** 
+ ***** 
+Results for cvno = 19 :: 11653.68 4509.48 5216.3 5318.87 
+
+Totals at cvno = 19 :: 221162 119101.3 135590.2 138609.3
+ ***** 
+ ***** 
+NEW MINIMUM: mtry=1  nodesize=5, OOB error=5.756361e+02. (ntrees=500, slope=0.0021)
+ ..... mtry=2  nodesize=5, OOB error=5.825140e+02, ntrees=1100, slope=0.0011
+ ..... mtry=3  nodesize=5, OOB error=5.825587e+02, ntrees=900, slope=0.0010
+ ..... mtry=4  nodesize=5, OOB error=5.836139e+02, ntrees=500, slope=0.0012
+
+NEW MINIMUM: mtry=1  nodesize=10, OOB error=5.595760e+02. (ntrees=500, slope=0.0019)
+ ..... mtry=2  nodesize=10, OOB error=5.690509e+02, ntrees=700, slope=0.0012
+ ..... mtry=3  nodesize=10, OOB error=5.716891e+02, ntrees=900, slope=0.0006
+ ..... mtry=4  nodesize=10, OOB error=5.734758e+02, ntrees=500, slope=0.0011
+
+NEW MINIMUM: mtry=1  nodesize=15, OOB error=5.381160e+02. (ntrees=500, slope=0.0007)
+ ..... mtry=2  nodesize=15, OOB error=5.427405e+02, ntrees=500, slope=0.0021
+ ..... mtry=3  nodesize=15, OOB error=5.471604e+02, ntrees=700, slope=0.0003
+ ..... mtry=4  nodesize=15, OOB error=5.498105e+02, ntrees=500, slope=0.0020
+
+NEW MINIMUM: mtry=1  nodesize=20, OOB error=5.295827e+02. (ntrees=900, slope=0.0005)
+ ..... mtry=2  nodesize=20, OOB error=5.316505e+02, ntrees=700, slope=0.0011
+ ..... mtry=3  nodesize=20, OOB error=5.382929e+02, ntrees=500, slope=0.0022
+ ..... mtry=4  nodesize=20, OOB error=5.409239e+02, ntrees=1100, slope=0.0005
+
+NEW MINIMUM: mtry=1  nodesize=25, OOB error=5.273441e+02. (ntrees=500, slope=0.0004)
+ ..... mtry=2  nodesize=25, OOB error=5.296912e+02, ntrees=500, slope=0.0041
+ ..... mtry=3  nodesize=25, OOB error=5.331345e+02, ntrees=500, slope=0.0012
+ ..... mtry=4  nodesize=25, OOB error=5.335131e+02, ntrees=900, slope=0.0009
+ ..... mtry=1  nodesize=30, OOB error=5.322214e+02, ntrees=500, slope=0.0022
+ ..... mtry=2  nodesize=30, OOB error=5.279385e+02, ntrees=500, slope=0.0052
+ ..... mtry=3  nodesize=30, OOB error=5.312601e+02, ntrees=500, slope=0.0032
+ ..... mtry=4  nodesize=30, OOB error=5.330133e+02, ntrees=500, slope=0.0011
+ ..... mtry=1  nodesize=35, OOB error=5.316374e+02, ntrees=1100, slope=0.0002
+ ..... mtry=2  nodesize=35, OOB error=5.274203e+02, ntrees=1100, slope=0.0009
+ ..... mtry=3  nodesize=35, OOB error=5.290065e+02, ntrees=500, slope=0.0004
+ ..... mtry=4  nodesize=35, OOB error=5.317458e+02, ntrees=500, slope=0.0022
+ ..... mtry=1  nodesize=40, OOB error=5.351176e+02, ntrees=500, slope=0.0031
+ ..... mtry=2  nodesize=40, OOB error=5.273819e+02, ntrees=500, slope=0.0021
+ ..... mtry=3  nodesize=40, OOB error=5.310339e+02, ntrees=500, slope=0.0026
+ ..... mtry=4  nodesize=40, OOB error=5.318034e+02, ntrees=1300, slope=0.0009
+ ..... mtry=1  nodesize=45, OOB error=5.362042e+02, ntrees=1300, slope=0.0009
+ ..... mtry=2  nodesize=45, OOB error=5.291025e+02, ntrees=500, slope=0.0011
+ ..... mtry=3  nodesize=45, OOB error=5.304651e+02, ntrees=900, slope=0.0004
+ ..... mtry=4  nodesize=45, OOB error=5.336631e+02, ntrees=500, slope=0.0007
+ ..... mtry=1  nodesize=50, OOB error=5.413064e+02, ntrees=500, slope=0.0028
+ ..... mtry=2  nodesize=50, OOB error=5.309790e+02, ntrees=1500, slope=0.0010
+ ..... mtry=3  nodesize=50, OOB error=5.324377e+02, ntrees=900, slope=0.0008
+ ..... mtry=4  nodesize=50, OOB error=5.342895e+02, ntrees=500, slope=0.0018
+ ..... mtry=1  nodesize=55, OOB error=5.439068e+02, ntrees=2700, slope=0.0003
+ ..... mtry=2  nodesize=55, OOB error=5.339711e+02, ntrees=500, slope=0.0006
+ ..... mtry=3  nodesize=55, OOB error=5.346042e+02, ntrees=500, slope=0.0002
+ ..... mtry=4  nodesize=55, OOB error=5.379230e+02, ntrees=1100, slope=0.0009
+ ..... mtry=1  nodesize=60, OOB error=5.473431e+02, ntrees=500, slope=0.0020
+ ..... mtry=2  nodesize=60, OOB error=5.389680e+02, ntrees=700, slope=0.0003
+ ..... mtry=3  nodesize=60, OOB error=5.383881e+02, ntrees=1100, slope=0.0002
+ ..... mtry=4  nodesize=60, OOB error=5.415599e+02, ntrees=500, slope=0.0006
+ ..... mtry=1  nodesize=65, OOB error=5.522057e+02, ntrees=500, slope=0.0018
+ ..... mtry=2  nodesize=65, OOB error=5.409349e+02, ntrees=500, slope=0.0015
+ ..... mtry=3  nodesize=65, OOB error=5.386694e+02, ntrees=1700, slope=0.0000
+ ..... mtry=4  nodesize=65, OOB error=5.441937e+02, ntrees=500, slope=0.0036
+ ..... mtry=1  nodesize=70, OOB error=5.572061e+02, ntrees=500, slope=0.0030
+ ..... mtry=2  nodesize=70, OOB error=5.432087e+02, ntrees=500, slope=0.0015
+ ..... mtry=3  nodesize=70, OOB error=5.445170e+02, ntrees=900, slope=0.0008
+ ..... mtry=4  nodesize=70, OOB error=5.486191e+02, ntrees=500, slope=0.0006
+ ..... mtry=1  nodesize=75, OOB error=5.618893e+02, ntrees=500, slope=0.0024
+ ..... mtry=2  nodesize=75, OOB error=5.437957e+02, ntrees=700, slope=0.0005
+ ..... mtry=3  nodesize=75, OOB error=5.470967e+02, ntrees=700, slope=0.0005
+ ..... mtry=4  nodesize=75, OOB error=5.523035e+02, ntrees=500, slope=0.0010
+
+Running a random forest with 1 variables and 25 nodesize...
+
+ Random Forest finished with 1000 trees.
+20 12180.44 7191.079 
+
+Optimal lambda is 2.225541 with kHKB = 2.210819  ( column 218 of 302 )
+2.225541e+00 
+   0.9999834 
+20 12180.44 7191.079 6261.737 
+
+ kNN: initial k = 6 ... with best k = 4  ( 1 -- 20 )
+
+ ***** 
+ ***** 
+Results for cvno = 20 :: 12180.44 7191.08 6261.74 7123.15 
+
+Totals at cvno = 20 :: 233342.5 126292.4 141852 145732.5
+ ***** 
+ ***** 
+NEW MINIMUM: mtry=1  nodesize=5, OOB error=5.793169e+02. (ntrees=500, slope=0.0018)
+ ..... mtry=2  nodesize=5, OOB error=5.866881e+02, ntrees=700, slope=0.0012
+ ..... mtry=3  nodesize=5, OOB error=5.866147e+02, ntrees=900, slope=0.0012
+ ..... mtry=4  nodesize=5, OOB error=5.870514e+02, ntrees=700, slope=0.0004
+
+NEW MINIMUM: mtry=1  nodesize=10, OOB error=5.638239e+02. (ntrees=500, slope=0.0035)
+ ..... mtry=2  nodesize=10, OOB error=5.725217e+02, ntrees=700, slope=0.0011
+ ..... mtry=3  nodesize=10, OOB error=5.756858e+02, ntrees=700, slope=0.0001
+ ..... mtry=4  nodesize=10, OOB error=5.764816e+02, ntrees=700, slope=0.0005
+
+NEW MINIMUM: mtry=1  nodesize=15, OOB error=5.416270e+02. (ntrees=500, slope=0.0041)
+ ..... mtry=2  nodesize=15, OOB error=5.456219e+02, ntrees=500, slope=0.0025
+ ..... mtry=3  nodesize=15, OOB error=5.507079e+02, ntrees=900, slope=0.0006
+ ..... mtry=4  nodesize=15, OOB error=5.534005e+02, ntrees=500, slope=0.0023
+
+NEW MINIMUM: mtry=1  nodesize=20, OOB error=5.310292e+02. (ntrees=500, slope=0.0000)
+ ..... mtry=2  nodesize=20, OOB error=5.346166e+02, ntrees=500, slope=0.0015
+ ..... mtry=3  nodesize=20, OOB error=5.383586e+02, ntrees=500, slope=0.0020
+ ..... mtry=4  nodesize=20, OOB error=5.415142e+02, ntrees=1300, slope=0.0004
+ ..... mtry=1  nodesize=25, OOB error=5.353076e+02, ntrees=500, slope=0.0004
+ ..... mtry=2  nodesize=25, OOB error=5.311902e+02, ntrees=500, slope=0.0042
+ ..... mtry=3  nodesize=25, OOB error=5.331982e+02, ntrees=500, slope=0.0004
+ ..... mtry=4  nodesize=25, OOB error=5.351587e+02, ntrees=700, slope=0.0005
+
+NEW MINIMUM: mtry=1  nodesize=30, OOB error=5.303214e+02. (ntrees=700, slope=0.0010)
+
+NEW MINIMUM: mtry=2  nodesize=30, OOB error=5.273989e+02. (ntrees=500, slope=0.0022)
+ ..... mtry=3  nodesize=30, OOB error=5.297975e+02, ntrees=500, slope=0.0032
+ ..... mtry=4  nodesize=30, OOB error=5.327187e+02, ntrees=900, slope=0.0015
+ ..... mtry=1  nodesize=35, OOB error=5.345460e+02, ntrees=500, slope=0.0013
+ ..... mtry=2  nodesize=35, OOB error=5.292045e+02, ntrees=500, slope=0.0012
+ ..... mtry=3  nodesize=35, OOB error=5.278643e+02, ntrees=500, slope=0.0006
+ ..... mtry=4  nodesize=35, OOB error=5.325642e+02, ntrees=500, slope=0.0035
+ ..... mtry=1  nodesize=40, OOB error=5.367620e+02, ntrees=500, slope=0.0022
+ ..... mtry=2  nodesize=40, OOB error=5.292719e+02, ntrees=500, slope=0.0005
+ ..... mtry=3  nodesize=40, OOB error=5.301405e+02, ntrees=500, slope=0.0023
+ ..... mtry=4  nodesize=40, OOB error=5.324886e+02, ntrees=500, slope=0.0007
+ ..... mtry=1  nodesize=45, OOB error=5.384690e+02, ntrees=700, slope=0.0001
+ ..... mtry=2  nodesize=45, OOB error=5.297471e+02, ntrees=500, slope=0.0010
+ ..... mtry=3  nodesize=45, OOB error=5.296875e+02, ntrees=900, slope=0.0002
+ ..... mtry=4  nodesize=45, OOB error=5.338744e+02, ntrees=500, slope=0.0023
+ ..... mtry=1  nodesize=50, OOB error=5.411520e+02, ntrees=500, slope=0.0007
+ ..... mtry=2  nodesize=50, OOB error=5.298313e+02, ntrees=700, slope=0.0015
+ ..... mtry=3  nodesize=50, OOB error=5.314008e+02, ntrees=900, slope=0.0009
+ ..... mtry=4  nodesize=50, OOB error=5.364952e+02, ntrees=500, slope=0.0022
+ ..... mtry=1  nodesize=55, OOB error=5.454944e+02, ntrees=2500, slope=0.0002
+ ..... mtry=2  nodesize=55, OOB error=5.338938e+02, ntrees=500, slope=0.0035
+ ..... mtry=3  nodesize=55, OOB error=5.346306e+02, ntrees=500, slope=0.0029
+ ..... mtry=4  nodesize=55, OOB error=5.385300e+02, ntrees=500, slope=0.0003
+ ..... mtry=1  nodesize=60, OOB error=5.493455e+02, ntrees=500, slope=0.0031
+ ..... mtry=2  nodesize=60, OOB error=5.385113e+02, ntrees=500, slope=0.0016
+ ..... mtry=3  nodesize=60, OOB error=5.377892e+02, ntrees=900, slope=0.0004
+ ..... mtry=4  nodesize=60, OOB error=5.410836e+02, ntrees=900, slope=0.0003
+ ..... mtry=1  nodesize=65, OOB error=5.521581e+02, ntrees=500, slope=0.0044
+ ..... mtry=2  nodesize=65, OOB error=5.406430e+02, ntrees=500, slope=0.0023
+ ..... mtry=3  nodesize=65, OOB error=5.410709e+02, ntrees=500, slope=0.0001
+ ..... mtry=4  nodesize=65, OOB error=5.438860e+02, ntrees=1500, slope=0.0009
+ ..... mtry=1  nodesize=70, OOB error=5.595095e+02, ntrees=500, slope=0.0026
+ ..... mtry=2  nodesize=70, OOB error=5.414861e+02, ntrees=500, slope=0.0018
+ ..... mtry=3  nodesize=70, OOB error=5.435855e+02, ntrees=700, slope=0.0000
+ ..... mtry=4  nodesize=70, OOB error=5.492652e+02, ntrees=500, slope=0.0028
+ ..... mtry=1  nodesize=75, OOB error=5.621166e+02, ntrees=500, slope=0.0024
+ ..... mtry=2  nodesize=75, OOB error=5.450632e+02, ntrees=700, slope=0.0003
+ ..... mtry=3  nodesize=75, OOB error=5.472159e+02, ntrees=500, slope=0.0006
+ ..... mtry=4  nodesize=75, OOB error=5.523613e+02, ntrees=900, slope=0.0001
+
+Running a random forest with 2 variables and 30 nodesize...
+
+ Random Forest finished with 1400 trees.
+21 8675.598 5050.331 
+
+Optimal lambda is 2.225541 with kHKB = 2.211872  ( column 218 of 302 )
+2.225541e+00 
+   0.9999834 
+21 8675.598 5050.331 4283.328 
+
+ kNN: initial k = 9 ... with best k = 4  ( 1 -- 23 )
+
+ ***** 
+ ***** 
+Results for cvno = 21 :: 8675.6 5050.33 4283.33 5359.55 
+
+Totals at cvno = 21 :: 242018.1 131342.8 146135.3 151092
+ ***** 
+ ***** 
+NEW MINIMUM: mtry=1  nodesize=5, OOB error=5.802301e+02. (ntrees=1100, slope=0.0002)
+ ..... mtry=2  nodesize=5, OOB error=5.892057e+02, ntrees=700, slope=0.0011
+ ..... mtry=3  nodesize=5, OOB error=5.905851e+02, ntrees=500, slope=0.0005
+ ..... mtry=4  nodesize=5, OOB error=5.934902e+02, ntrees=500, slope=0.0014
+
+NEW MINIMUM: mtry=1  nodesize=10, OOB error=5.677544e+02. (ntrees=500, slope=0.0045)
+ ..... mtry=2  nodesize=10, OOB error=5.760802e+02, ntrees=700, slope=0.0001
+ ..... mtry=3  nodesize=10, OOB error=5.781111e+02, ntrees=700, slope=0.0005
+ ..... mtry=4  nodesize=10, OOB error=5.801541e+02, ntrees=700, slope=0.0002
+
+NEW MINIMUM: mtry=1  nodesize=15, OOB error=5.443442e+02. (ntrees=500, slope=0.0045)
+ ..... mtry=2  nodesize=15, OOB error=5.479962e+02, ntrees=500, slope=0.0022
+ ..... mtry=3  nodesize=15, OOB error=5.543160e+02, ntrees=1300, slope=0.0000
+ ..... mtry=4  nodesize=15, OOB error=5.564768e+02, ntrees=500, slope=0.0002
+
+NEW MINIMUM: mtry=1  nodesize=20, OOB error=5.364590e+02. (ntrees=500, slope=0.0005)
+ ..... mtry=2  nodesize=20, OOB error=5.377746e+02, ntrees=500, slope=0.0014
+ ..... mtry=3  nodesize=20, OOB error=5.430767e+02, ntrees=500, slope=0.0015
+ ..... mtry=4  nodesize=20, OOB error=5.465897e+02, ntrees=500, slope=0.0004
+
+NEW MINIMUM: mtry=1  nodesize=25, OOB error=5.331992e+02. (ntrees=900, slope=0.0006)
+
+NEW MINIMUM: mtry=2  nodesize=25, OOB error=5.326280e+02. (ntrees=500, slope=0.0046)
+ ..... mtry=3  nodesize=25, OOB error=5.377282e+02, ntrees=500, slope=0.0051
+ ..... mtry=4  nodesize=25, OOB error=5.407155e+02, ntrees=500, slope=0.0002
+
+NEW MINIMUM: mtry=1  nodesize=30, OOB error=5.310441e+02. (ntrees=1100, slope=0.0004)
+ ..... mtry=2  nodesize=30, OOB error=5.318796e+02, ntrees=500, slope=0.0016
+ ..... mtry=3  nodesize=30, OOB error=5.352164e+02, ntrees=500, slope=0.0057
+ ..... mtry=4  nodesize=30, OOB error=5.387905e+02, ntrees=500, slope=0.0025
+ ..... mtry=1  nodesize=35, OOB error=5.337004e+02, ntrees=700, slope=0.0007
+ ..... mtry=2  nodesize=35, OOB error=5.316429e+02, ntrees=500, slope=0.0016
+ ..... mtry=3  nodesize=35, OOB error=5.312999e+02, ntrees=500, slope=0.0017
+ ..... mtry=4  nodesize=35, OOB error=5.367414e+02, ntrees=500, slope=0.0032
+ ..... mtry=1  nodesize=40, OOB error=5.361698e+02, ntrees=500, slope=0.0009
+ ..... mtry=2  nodesize=40, OOB error=5.313675e+02, ntrees=500, slope=0.0007
+ ..... mtry=3  nodesize=40, OOB error=5.336176e+02, ntrees=500, slope=0.0029
+ ..... mtry=4  nodesize=40, OOB error=5.381885e+02, ntrees=500, slope=0.0018
+ ..... mtry=1  nodesize=45, OOB error=5.406799e+02, ntrees=900, slope=0.0007
+ ..... mtry=2  nodesize=45, OOB error=5.319230e+02, ntrees=500, slope=0.0012
+ ..... mtry=3  nodesize=45, OOB error=5.335997e+02, ntrees=500, slope=0.0004
+ ..... mtry=4  nodesize=45, OOB error=5.385675e+02, ntrees=500, slope=0.0014
+ ..... mtry=1  nodesize=50, OOB error=5.433390e+02, ntrees=500, slope=0.0018
+ ..... mtry=2  nodesize=50, OOB error=5.363031e+02, ntrees=500, slope=0.0014
+ ..... mtry=3  nodesize=50, OOB error=5.358147e+02, ntrees=900, slope=0.0001
+ ..... mtry=4  nodesize=50, OOB error=5.384317e+02, ntrees=500, slope=0.0025
+ ..... mtry=1  nodesize=55, OOB error=5.473703e+02, ntrees=1100, slope=0.0003
+ ..... mtry=2  nodesize=55, OOB error=5.351800e+02, ntrees=500, slope=0.0013
+ ..... mtry=3  nodesize=55, OOB error=5.389663e+02, ntrees=500, slope=0.0037
+ ..... mtry=4  nodesize=55, OOB error=5.422162e+02, ntrees=500, slope=0.0025
+ ..... mtry=1  nodesize=60, OOB error=5.501393e+02, ntrees=500, slope=0.0007
+ ..... mtry=2  nodesize=60, OOB error=5.392057e+02, ntrees=1900, slope=0.0000
+ ..... mtry=3  nodesize=60, OOB error=5.413568e+02, ntrees=500, slope=0.0013
+ ..... mtry=4  nodesize=60, OOB error=5.433385e+02, ntrees=500, slope=0.0001
+ ..... mtry=1  nodesize=65, OOB error=5.513037e+02, ntrees=500, slope=0.0006
+ ..... mtry=2  nodesize=65, OOB error=5.434385e+02, ntrees=500, slope=0.0020
+ ..... mtry=3  nodesize=65, OOB error=5.441261e+02, ntrees=500, slope=0.0010
+ ..... mtry=4  nodesize=65, OOB error=5.480702e+02, ntrees=500, slope=0.0015
+ ..... mtry=1  nodesize=70, OOB error=5.607947e+02, ntrees=500, slope=0.0016
+ ..... mtry=2  nodesize=70, OOB error=5.436066e+02, ntrees=500, slope=0.0010
+ ..... mtry=3  nodesize=70, OOB error=5.475116e+02, ntrees=700, slope=0.0001
+ ..... mtry=4  nodesize=70, OOB error=5.523225e+02, ntrees=500, slope=0.0005
+ ..... mtry=1  nodesize=75, OOB error=5.607194e+02, ntrees=500, slope=0.0025
+ ..... mtry=2  nodesize=75, OOB error=5.464676e+02, ntrees=500, slope=0.0015
+ ..... mtry=3  nodesize=75, OOB error=5.497495e+02, ntrees=500, slope=0.0013
+ ..... mtry=4  nodesize=75, OOB error=5.551832e+02, ntrees=900, slope=0.0000
+
+Running a random forest with 1 variables and 30 nodesize...
+
+ Random Forest finished with 1000 trees.
+22 10743.87 5806.965 
+
+Optimal lambda is 2.225541 with kHKB = 2.203243  ( column 218 of 302 )
+2.225541e+00 
+   0.9999833 
+22 10743.87 5806.965 5881.637 
+
+ kNN: initial k = 6 ... with best k = 5  ( 1 -- 20 )
+
+ ***** 
+ ***** 
+Results for cvno = 22 :: 10743.87 5806.96 5881.64 5776.32 
+
+Totals at cvno = 22 :: 252761.9 137149.7 152016.9 156868.4
+ ***** 
+ ***** 
+NEW MINIMUM: mtry=1  nodesize=5, OOB error=5.746097e+02. (ntrees=500, slope=0.0006)
+ ..... mtry=2  nodesize=5, OOB error=5.826629e+02, ntrees=700, slope=0.0009
+ ..... mtry=3  nodesize=5, OOB error=5.872128e+02, ntrees=500, slope=0.0001
+ ..... mtry=4  nodesize=5, OOB error=5.878271e+02, ntrees=500, slope=0.0013
+
+NEW MINIMUM: mtry=1  nodesize=10, OOB error=5.624133e+02. (ntrees=500, slope=0.0002)
+ ..... mtry=2  nodesize=10, OOB error=5.716887e+02, ntrees=900, slope=0.0010
+ ..... mtry=3  nodesize=10, OOB error=5.761387e+02, ntrees=1100, slope=0.0006
+ ..... mtry=4  nodesize=10, OOB error=5.772745e+02, ntrees=700, slope=0.0013
+
+NEW MINIMUM: mtry=1  nodesize=15, OOB error=5.437284e+02. (ntrees=500, slope=0.0031)
+ ..... mtry=2  nodesize=15, OOB error=5.458830e+02, ntrees=500, slope=0.0030
+ ..... mtry=3  nodesize=15, OOB error=5.503637e+02, ntrees=2700, slope=0.0004
+ ..... mtry=4  nodesize=15, OOB error=5.540984e+02, ntrees=700, slope=0.0005
+
+NEW MINIMUM: mtry=1  nodesize=20, OOB error=5.343004e+02. (ntrees=1100, slope=0.0002)
+ ..... mtry=2  nodesize=20, OOB error=5.353967e+02, ntrees=500, slope=0.0010
+ ..... mtry=3  nodesize=20, OOB error=5.428021e+02, ntrees=500, slope=0.0027
+ ..... mtry=4  nodesize=20, OOB error=5.441154e+02, ntrees=1100, slope=0.0001
+ ..... mtry=1  nodesize=25, OOB error=5.361348e+02, ntrees=500, slope=0.0048
+
+NEW MINIMUM: mtry=2  nodesize=25, OOB error=5.320997e+02. (ntrees=500, slope=0.0045)
+ ..... mtry=3  nodesize=25, OOB error=5.373741e+02, ntrees=500, slope=0.0015
+ ..... mtry=4  nodesize=25, OOB error=5.392158e+02, ntrees=500, slope=0.0005
+ ..... mtry=1  nodesize=30, OOB error=5.344187e+02, ntrees=500, slope=0.0009
+
+NEW MINIMUM: mtry=2  nodesize=30, OOB error=5.301788e+02. (ntrees=500, slope=0.0009)
+ ..... mtry=3  nodesize=30, OOB error=5.332201e+02, ntrees=500, slope=0.0026
+ ..... mtry=4  nodesize=30, OOB error=5.352171e+02, ntrees=500, slope=0.0005
+ ..... mtry=1  nodesize=35, OOB error=5.354058e+02, ntrees=500, slope=0.0022
+ ..... mtry=2  nodesize=35, OOB error=5.314269e+02, ntrees=700, slope=0.0017
+ ..... mtry=3  nodesize=35, OOB error=5.313286e+02, ntrees=500, slope=0.0021
+ ..... mtry=4  nodesize=35, OOB error=5.347125e+02, ntrees=500, slope=0.0027
+ ..... mtry=1  nodesize=40, OOB error=5.374713e+02, ntrees=1500, slope=0.0003
+
+NEW MINIMUM: mtry=2  nodesize=40, OOB error=5.301031e+02. (ntrees=1500, slope=0.0010)
+ ..... mtry=3  nodesize=40, OOB error=5.328171e+02, ntrees=500, slope=0.0030
+ ..... mtry=4  nodesize=40, OOB error=5.370085e+02, ntrees=500, slope=0.0028
+ ..... mtry=1  nodesize=45, OOB error=5.405703e+02, ntrees=500, slope=0.0004
+ ..... mtry=2  nodesize=45, OOB error=5.323448e+02, ntrees=500, slope=0.0052
+ ..... mtry=3  nodesize=45, OOB error=5.347391e+02, ntrees=500, slope=0.0006
+ ..... mtry=4  nodesize=45, OOB error=5.381070e+02, ntrees=500, slope=0.0007
+ ..... mtry=1  nodesize=50, OOB error=5.456028e+02, ntrees=500, slope=0.0030
+ ..... mtry=2  nodesize=50, OOB error=5.346892e+02, ntrees=900, slope=0.0004
+ ..... mtry=3  nodesize=50, OOB error=5.357147e+02, ntrees=1900, slope=0.0000
+ ..... mtry=4  nodesize=50, OOB error=5.396723e+02, ntrees=500, slope=0.0006
+ ..... mtry=1  nodesize=55, OOB error=5.482821e+02, ntrees=1100, slope=0.0001
+ ..... mtry=2  nodesize=55, OOB error=5.374462e+02, ntrees=500, slope=0.0020
+ ..... mtry=3  nodesize=55, OOB error=5.407694e+02, ntrees=500, slope=0.0025
+ ..... mtry=4  nodesize=55, OOB error=5.420154e+02, ntrees=500, slope=0.0016
+ ..... mtry=1  nodesize=60, OOB error=5.520104e+02, ntrees=700, slope=0.0005
+ ..... mtry=2  nodesize=60, OOB error=5.427787e+02, ntrees=500, slope=0.0035
+ ..... mtry=3  nodesize=60, OOB error=5.427114e+02, ntrees=500, slope=0.0003
+ ..... mtry=4  nodesize=60, OOB error=5.448492e+02, ntrees=500, slope=0.0010
+ ..... mtry=1  nodesize=65, OOB error=5.528679e+02, ntrees=500, slope=0.0011
+ ..... mtry=2  nodesize=65, OOB error=5.437958e+02, ntrees=500, slope=0.0001
+ ..... mtry=3  nodesize=65, OOB error=5.444278e+02, ntrees=500, slope=0.0007
+ ..... mtry=4  nodesize=65, OOB error=5.489247e+02, ntrees=500, slope=0.0013
+ ..... mtry=1  nodesize=70, OOB error=5.622710e+02, ntrees=500, slope=0.0047
+ ..... mtry=2  nodesize=70, OOB error=5.462685e+02, ntrees=500, slope=0.0025
+ ..... mtry=3  nodesize=70, OOB error=5.491623e+02, ntrees=900, slope=0.0000
+ ..... mtry=4  nodesize=70, OOB error=5.532015e+02, ntrees=1100, slope=0.0005
+ ..... mtry=1  nodesize=75, OOB error=5.629108e+02, ntrees=500, slope=0.0033
+ ..... mtry=2  nodesize=75, OOB error=5.473931e+02, ntrees=1300, slope=0.0006
+ ..... mtry=3  nodesize=75, OOB error=5.511390e+02, ntrees=500, slope=0.0004
+ ..... mtry=4  nodesize=75, OOB error=5.566413e+02, ntrees=500, slope=0.0005
+
+Running a random forest with 2 variables and 40 nodesize...
+
+ Random Forest finished with 1200 trees.
+23 7868.817 3980.019 
+
+Optimal lambda is 2.225541 with kHKB = 2.243835  ( column 218 of 302 )
+2.225541e+00 
+   0.9999832 
+23 7868.817 3980.019 3723.67 
+
+ kNN: initial k = 6 ... with best k = 4  ( 1 -- 20 )
+
+ ***** 
+ ***** 
+Results for cvno = 23 :: 7868.82 3980.02 3723.67 5157.05 
+
+Totals at cvno = 23 :: 260630.8 141129.7 155740.6 162025.4
+ ***** 
+ ***** 
+NEW MINIMUM: mtry=1  nodesize=5, OOB error=5.691587e+02. (ntrees=500, slope=0.0017)
+ ..... mtry=2  nodesize=5, OOB error=5.762609e+02, ntrees=700, slope=0.0013
+ ..... mtry=3  nodesize=5, OOB error=5.775847e+02, ntrees=500, slope=0.0025
+ ..... mtry=4  nodesize=5, OOB error=5.794327e+02, ntrees=500, slope=0.0009
+
+NEW MINIMUM: mtry=1  nodesize=10, OOB error=5.555691e+02. (ntrees=500, slope=0.0030)
+ ..... mtry=2  nodesize=10, OOB error=5.620284e+02, ntrees=500, slope=0.0008
+ ..... mtry=3  nodesize=10, OOB error=5.680262e+02, ntrees=500, slope=0.0003
+ ..... mtry=4  nodesize=10, OOB error=5.690853e+02, ntrees=700, slope=0.0022
+
+NEW MINIMUM: mtry=1  nodesize=15, OOB error=5.324205e+02. (ntrees=500, slope=0.0021)
+ ..... mtry=2  nodesize=15, OOB error=5.382644e+02, ntrees=500, slope=0.0009
+ ..... mtry=3  nodesize=15, OOB error=5.439564e+02, ntrees=500, slope=0.0004
+ ..... mtry=4  nodesize=15, OOB error=5.468599e+02, ntrees=500, slope=0.0012
+
+NEW MINIMUM: mtry=1  nodesize=20, OOB error=5.255986e+02. (ntrees=700, slope=0.0007)
+ ..... mtry=2  nodesize=20, OOB error=5.277454e+02, ntrees=500, slope=0.0001
+ ..... mtry=3  nodesize=20, OOB error=5.347491e+02, ntrees=500, slope=0.0027
+ ..... mtry=4  nodesize=20, OOB error=5.360405e+02, ntrees=700, slope=0.0003
+
+NEW MINIMUM: mtry=1  nodesize=25, OOB error=5.243968e+02. (ntrees=900, slope=0.0002)
+
+NEW MINIMUM: mtry=2  nodesize=25, OOB error=5.242785e+02. (ntrees=500, slope=0.0003)
+ ..... mtry=3  nodesize=25, OOB error=5.266749e+02, ntrees=500, slope=0.0023
+ ..... mtry=4  nodesize=25, OOB error=5.313235e+02, ntrees=500, slope=0.0009
+ ..... mtry=1  nodesize=30, OOB error=5.261198e+02, ntrees=1500, slope=0.0001
+
+NEW MINIMUM: mtry=2  nodesize=30, OOB error=5.210232e+02. (ntrees=500, slope=0.0001)
+ ..... mtry=3  nodesize=30, OOB error=5.258221e+02, ntrees=500, slope=0.0026
+ ..... mtry=4  nodesize=30, OOB error=5.297871e+02, ntrees=500, slope=0.0032
+ ..... mtry=1  nodesize=35, OOB error=5.275836e+02, ntrees=500, slope=0.0020
+ ..... mtry=2  nodesize=35, OOB error=5.245819e+02, ntrees=900, slope=0.0003
+ ..... mtry=3  nodesize=35, OOB error=5.253273e+02, ntrees=500, slope=0.0020
+ ..... mtry=4  nodesize=35, OOB error=5.297440e+02, ntrees=500, slope=0.0028
+ ..... mtry=1  nodesize=40, OOB error=5.314730e+02, ntrees=1500, slope=0.0002
+ ..... mtry=2  nodesize=40, OOB error=5.246893e+02, ntrees=500, slope=0.0032
+ ..... mtry=3  nodesize=40, OOB error=5.277579e+02, ntrees=500, slope=0.0018
+ ..... mtry=4  nodesize=40, OOB error=5.302939e+02, ntrees=500, slope=0.0025
+ ..... mtry=1  nodesize=45, OOB error=5.336896e+02, ntrees=900, slope=0.0024
+ ..... mtry=2  nodesize=45, OOB error=5.262761e+02, ntrees=500, slope=0.0038
+ ..... mtry=3  nodesize=45, OOB error=5.274082e+02, ntrees=500, slope=0.0019
+ ..... mtry=4  nodesize=45, OOB error=5.320467e+02, ntrees=500, slope=0.0003
+ ..... mtry=1  nodesize=50, OOB error=5.383331e+02, ntrees=500, slope=0.0018
+ ..... mtry=2  nodesize=50, OOB error=5.282423e+02, ntrees=2300, slope=0.0002
+ ..... mtry=3  nodesize=50, OOB error=5.308331e+02, ntrees=1900, slope=0.0000
+ ..... mtry=4  nodesize=50, OOB error=5.348351e+02, ntrees=500, slope=0.0008
+ ..... mtry=1  nodesize=55, OOB error=5.441658e+02, ntrees=500, slope=0.0021
+ ..... mtry=2  nodesize=55, OOB error=5.312821e+02, ntrees=500, slope=0.0012
+ ..... mtry=3  nodesize=55, OOB error=5.353291e+02, ntrees=500, slope=0.0026
+ ..... mtry=4  nodesize=55, OOB error=5.384288e+02, ntrees=500, slope=0.0026
+ ..... mtry=1  nodesize=60, OOB error=5.472375e+02, ntrees=500, slope=0.0022
+ ..... mtry=2  nodesize=60, OOB error=5.356794e+02, ntrees=500, slope=0.0010
+ ..... mtry=3  nodesize=60, OOB error=5.375145e+02, ntrees=500, slope=0.0020
+ ..... mtry=4  nodesize=60, OOB error=5.406366e+02, ntrees=500, slope=0.0002
+ ..... mtry=1  nodesize=65, OOB error=5.508403e+02, ntrees=900, slope=0.0005
+ ..... mtry=2  nodesize=65, OOB error=5.375122e+02, ntrees=1100, slope=0.0000
+ ..... mtry=3  nodesize=65, OOB error=5.417730e+02, ntrees=500, slope=0.0015
+ ..... mtry=4  nodesize=65, OOB error=5.443269e+02, ntrees=500, slope=0.0016
+ ..... mtry=1  nodesize=70, OOB error=5.575798e+02, ntrees=500, slope=0.0020
+ ..... mtry=2  nodesize=70, OOB error=5.411328e+02, ntrees=500, slope=0.0011
+ ..... mtry=3  nodesize=70, OOB error=5.456019e+02, ntrees=900, slope=0.0006
+ ..... mtry=4  nodesize=70, OOB error=5.491138e+02, ntrees=500, slope=0.0001
+ ..... mtry=1  nodesize=75, OOB error=5.572437e+02, ntrees=500, slope=0.0034
+ ..... mtry=2  nodesize=75, OOB error=5.445741e+02, ntrees=900, slope=0.0008
+ ..... mtry=3  nodesize=75, OOB error=5.473155e+02, ntrees=700, slope=0.0001
+ ..... mtry=4  nodesize=75, OOB error=5.541129e+02, ntrees=500, slope=0.0014
+
+Running a random forest with 2 variables and 30 nodesize...
+
+ Random Forest finished with 1000 trees.
+24 7197.034 5751.692 
+
+Optimal lambda is 2.225541 with kHKB = 2.188844  ( column 218 of 302 )
+2.225541e+00 
+   0.9999833 
+24 7197.034 5751.692 5774.645 
+
+ kNN: initial k = 6 ... with best k = 4  ( 1 -- 20 )
+
+ ***** 
+ ***** 
+Results for cvno = 24 :: 7197.03 5751.69 5774.65 7584.17 
+
+Totals at cvno = 24 :: 267827.8 146881.4 161515.2 169609.6
+ ***** 
+ ***** 
+NEW MINIMUM: mtry=1  nodesize=5, OOB error=5.693124e+02. (ntrees=900, slope=0.0001)
+ ..... mtry=2  nodesize=5, OOB error=5.776687e+02, ntrees=700, slope=0.0009
+ ..... mtry=3  nodesize=5, OOB error=5.795473e+02, ntrees=700, slope=0.0019
+ ..... mtry=4  nodesize=5, OOB error=5.795270e+02, ntrees=1500, slope=0.0001
+
+NEW MINIMUM: mtry=1  nodesize=10, OOB error=5.563137e+02. (ntrees=500, slope=0.0026)
+ ..... mtry=2  nodesize=10, OOB error=5.661804e+02, ntrees=700, slope=0.0016
+ ..... mtry=3  nodesize=10, OOB error=5.694913e+02, ntrees=700, slope=0.0005
+ ..... mtry=4  nodesize=10, OOB error=5.696326e+02, ntrees=700, slope=0.0015
+
+NEW MINIMUM: mtry=1  nodesize=15, OOB error=5.369765e+02. (ntrees=500, slope=0.0040)
+ ..... mtry=2  nodesize=15, OOB error=5.402650e+02, ntrees=500, slope=0.0021
+ ..... mtry=3  nodesize=15, OOB error=5.462467e+02, ntrees=1500, slope=0.0008
+ ..... mtry=4  nodesize=15, OOB error=5.493982e+02, ntrees=500, slope=0.0009
+
+NEW MINIMUM: mtry=1  nodesize=20, OOB error=5.314956e+02. (ntrees=500, slope=0.0007)
+
+NEW MINIMUM: mtry=2  nodesize=20, OOB error=5.311394e+02. (ntrees=500, slope=0.0000)
+ ..... mtry=3  nodesize=20, OOB error=5.371973e+02, ntrees=900, slope=0.0009
+ ..... mtry=4  nodesize=20, OOB error=5.402434e+02, ntrees=700, slope=0.0002
+
+NEW MINIMUM: mtry=1  nodesize=25, OOB error=5.300256e+02. (ntrees=1500, slope=0.0007)
+
+NEW MINIMUM: mtry=2  nodesize=25, OOB error=5.296634e+02. (ntrees=500, slope=0.0019)
+ ..... mtry=3  nodesize=25, OOB error=5.321511e+02, ntrees=500, slope=0.0012
+ ..... mtry=4  nodesize=25, OOB error=5.367342e+02, ntrees=500, slope=0.0009
+ ..... mtry=1  nodesize=30, OOB error=5.317770e+02, ntrees=500, slope=0.0013
+
+NEW MINIMUM: mtry=2  nodesize=30, OOB error=5.266972e+02. (ntrees=500, slope=0.0022)
+ ..... mtry=3  nodesize=30, OOB error=5.284694e+02, ntrees=500, slope=0.0017
+ ..... mtry=4  nodesize=30, OOB error=5.323361e+02, ntrees=500, slope=0.0034
+ ..... mtry=1  nodesize=35, OOB error=5.323723e+02, ntrees=1100, slope=0.0002
+ ..... mtry=2  nodesize=35, OOB error=5.281044e+02, ntrees=1500, slope=0.0002
+ ..... mtry=3  nodesize=35, OOB error=5.300057e+02, ntrees=700, slope=0.0002
+ ..... mtry=4  nodesize=35, OOB error=5.332436e+02, ntrees=500, slope=0.0012
+ ..... mtry=1  nodesize=40, OOB error=5.362772e+02, ntrees=700, slope=0.0013
+ ..... mtry=2  nodesize=40, OOB error=5.294085e+02, ntrees=500, slope=0.0014
+ ..... mtry=3  nodesize=40, OOB error=5.304172e+02, ntrees=500, slope=0.0005
+ ..... mtry=4  nodesize=40, OOB error=5.329923e+02, ntrees=500, slope=0.0017
+ ..... mtry=1  nodesize=45, OOB error=5.370993e+02, ntrees=500, slope=0.0006
+ ..... mtry=2  nodesize=45, OOB error=5.323152e+02, ntrees=500, slope=0.0016
+ ..... mtry=3  nodesize=45, OOB error=5.321701e+02, ntrees=500, slope=0.0006
+ ..... mtry=4  nodesize=45, OOB error=5.352152e+02, ntrees=500, slope=0.0004
+ ..... mtry=1  nodesize=50, OOB error=5.418401e+02, ntrees=500, slope=0.0058
+ ..... mtry=2  nodesize=50, OOB error=5.332633e+02, ntrees=700, slope=0.0001
+ ..... mtry=3  nodesize=50, OOB error=5.348101e+02, ntrees=900, slope=0.0000
+ ..... mtry=4  nodesize=50, OOB error=5.390563e+02, ntrees=1300, slope=0.0003
+ ..... mtry=1  nodesize=55, OOB error=5.512337e+02, ntrees=500, slope=0.0012
+ ..... mtry=2  nodesize=55, OOB error=5.361530e+02, ntrees=500, slope=0.0031
+ ..... mtry=3  nodesize=55, OOB error=5.379271e+02, ntrees=500, slope=0.0029
+ ..... mtry=4  nodesize=55, OOB error=5.406255e+02, ntrees=500, slope=0.0014
+ ..... mtry=1  nodesize=60, OOB error=5.519737e+02, ntrees=500, slope=0.0020
+ ..... mtry=2  nodesize=60, OOB error=5.392940e+02, ntrees=500, slope=0.0025
+ ..... mtry=3  nodesize=60, OOB error=5.408927e+02, ntrees=1100, slope=0.0006
+ ..... mtry=4  nodesize=60, OOB error=5.443524e+02, ntrees=700, slope=0.0004
+ ..... mtry=1  nodesize=65, OOB error=5.536128e+02, ntrees=700, slope=0.0014
+ ..... mtry=2  nodesize=65, OOB error=5.408237e+02, ntrees=1100, slope=0.0001
+ ..... mtry=3  nodesize=65, OOB error=5.439398e+02, ntrees=500, slope=0.0008
+ ..... mtry=4  nodesize=65, OOB error=5.476471e+02, ntrees=500, slope=0.0015
+ ..... mtry=1  nodesize=70, OOB error=5.625951e+02, ntrees=500, slope=0.0007
+ ..... mtry=2  nodesize=70, OOB error=5.457159e+02, ntrees=500, slope=0.0016
+ ..... mtry=3  nodesize=70, OOB error=5.483393e+02, ntrees=900, slope=0.0003
+ ..... mtry=4  nodesize=70, OOB error=5.538597e+02, ntrees=1100, slope=0.0013
+ ..... mtry=1  nodesize=75, OOB error=5.622002e+02, ntrees=500, slope=0.0015
+ ..... mtry=2  nodesize=75, OOB error=5.484317e+02, ntrees=1100, slope=0.0009
+ ..... mtry=3  nodesize=75, OOB error=5.522136e+02, ntrees=700, slope=0.0003
+ ..... mtry=4  nodesize=75, OOB error=5.567822e+02, ntrees=500, slope=0.0010
+
+Running a random forest with 2 variables and 30 nodesize...
+
+ Random Forest finished with 1000 trees.
+25 12311.4 7879.361 
+
+Optimal lambda is 2.117 with kHKB = 2.146756  ( column 217 of 302 )
+2.117000e+00 
+   0.9999842 
+25 12311.4 7879.361 8765.592 
+
+ kNN: initial k = 6 ... with best k = 5  ( 1 -- 20 )
+
+ ***** 
+ ***** 
+Results for cvno = 25 :: 12311.4 7879.36 8765.59 8914.53 
+
+Totals at cvno = 25 :: 280139.2 154760.8 170280.8 178524.1
+ ***** 
+ ***** > cat('\n\nFinal results :',colSums(res),'\n')
+
+
+Final results : 280139.2 154760.8 170280.8 178524.1 
+> 	
+> 	
+> 	
+> 	
+> 
+> 
+> 
+> 
+> 
+> 
+> proc.time()
+    user   system  elapsed 
+1349.359    4.663 1409.285 

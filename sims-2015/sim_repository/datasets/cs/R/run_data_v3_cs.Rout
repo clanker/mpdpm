@@ -1,0 +1,1907 @@
+
+R version 3.1.2 (2014-10-31) -- "Pumpkin Helmet"
+Copyright (C) 2014 The R Foundation for Statistical Computing
+Platform: x86_64-apple-darwin13.4.0 (64-bit)
+
+R is free software and comes with ABSOLUTELY NO WARRANTY.
+You are welcome to redistribute it under certain conditions.
+Type 'license()' or 'licence()' for distribution details.
+
+  Natural language support but running in an English locale
+
+R is a collaborative project with many contributors.
+Type 'contributors()' for more information and
+'citation()' on how to cite R or R packages in publications.
+
+Type 'demo()' for some demos, 'help()' for on-line help, or
+'help.start()' for an HTML browser interface to help.
+Type 'q()' to quit R.
+
+[Previously saved workspace restored]
+
+> setwd("/Users/clanker/Documents/Archive13/research/final/paper1sims_v3/datasets_v3/runfiles")
+> #source("../creation/creation_fxns.R")
+> source("../../kmixfun_v34.R")
+Package 'mclust' version 4.3
+Loading required package: MASS
+> source("../../otherfun.R")
+Loading required package: class
+
+Attaching package: ‘class’
+
+The following objects are masked from ‘package:FNN’:
+
+    knn, knn.cv
+
+Loaded mda 0.4-4
+
+randomForest 4.6-10
+Type rfNews() to see new features/changes/bug fixes.
+Loading required package: survival
+Loading required package: splines
+Loading required package: lattice
+Loading required package: parallel
+Loaded gbm 2.1.1
+Warning message:
+package ‘gbm’ was built under R version 3.1.3 
+> sodir <- "../../code"
+> filecode <- "cs"
+> 
+> library(MASS)
+> library(glmnet)
+Loading required package: Matrix
+Loaded glmnet 1.9-8
+
+> fileroot <- paste("../csvfiles/", filecode, sep="")
+> numfolds <- 25
+> res <- matrix(NA, numfolds, 7)
+> pred <- NULL
+> 
+> for (cvno in 1:numfolds){
++ 	set.seed(0)
++ 	dat <- read.csv(paste(fileroot, "1f", cvno, 'a.csv', sep=''), header=F)
++ 	n <- nrow(dat)
++ 	d <- ncol(dat)
++ 	train <- dat[3:n,]
++ 	sm <- dat[1,1]
++ 	ssd <- dat[2,1]
++ 	test <- read.csv(paste(fileroot, "1f", cvno, 'b.csv', sep=''), header=F)
++ 	truth <- test[,1]
++ 	te_rf <- (truth - dat[1,1])/dat[2,1]
++ 	#test[,1] <- NA
++ 	
++ 	out.rf <- randomForest(x=train[,-1], y=train[,1], 
++ 		xtest=test[,-1], ytest=te_rf, 
++ 		ntree=1500, do.trace=100)
++ 	pred2 <- out.rf$test$predicted * ssd + sm
++ 	res[cvno,2] <- sum((truth-pred2)^2)
++ 	res[cvno,1] <- sum((truth-mean(truth))^2)
++ 
++ 	names(train) <- paste('V', 1:d, sep="")
++ 	names(test) <- paste('V', 1:d, sep="")
++ 	out1 <- lm.ridge(V1 ~ ., data=train, lambda=c(0,exp(-100:20/10)))
++ 	isc <- which.min(out1$GCV)
++ 	print(isc)
++ 	print((out1$GCV[1] - out1$GCV[isc])/out1$GCV[isc])
++ 	pred1 <- out1$ym + out1$coef[,isc] %*% ((t(test[,-1]) - out1$xm)/out1$scales)
++ 	pred1 <- as.double(pred1)
++ 	pred3 <- pred1 * ssd + sm
++ 	res[cvno,3] <- sum((truth-pred3)^2)
++ 	# sum((test[,1]-pred1)^2)
++ 	# # [1] 171.7146
++ 	# sum((test[,1]-pred1)^2)/sum((test[,1]-mean(test[,1]))^2)
++ 	# # [1] 0.3527157
++ 
++ 	out2 <- getpred.knn(train, test)
++ 	pred4 <- out2$pred * ssd + sm
++ 	res[cvno,4] <- sum((truth-pred4)^2)
++ 
++ 	out.glm <- glmnet(as.matrix(train[,-1]), train[,1])
++ 	isc <- sum(out.glm$dev.ratio < .99*max(out.glm$dev.ratio))
++ 	pred.glm <- as.double(as.matrix(cbind(1, test[,-1])) %*% 
++ 		coef(out.glm,s=out.glm$lambda[isc]))
++ 	pred5 <- pred.glm * ssd + sm
++ 	res[cvno,5] <- sum((truth-pred5)^2)
++ 
++ 	cat('\n\nPreliminary results for cvno =',cvno,'::',round(res[cvno,1:5],4),'\n\n')
++ 
++ 	# sum((test[,1]-out2$pred)^2)
++ 	# sum((test[,1]-out2$pred)^2)/sum((test[,1]-mean(test[,1]))^2)
++ 	#  kNN: initial k = 25 ... with best k = 25  ( 15 -- 35 )
++ 	#  [1] 447.6676
++ 	#  [1] 0.9195456
++ 
++ 	# out1 <- lm(V1 ~ ., data=train)
++ 	# pred1 <- predict(out1, newdata=test)
++ 	# sum((test[,1]-pred1)^2)
++ 	# out1 <- mars(x=train[,-1], y=train[,1], degree=1)
++ 	# pred1 <- predict(out1, newdata=test[,-1])
++ 	# sum((test[,1]-pred1)^2)
++ 	# sum((test[,1]-pred1)^2)/sum((test[,1]-mean(test[,1]))^2)
++ 	# sum((test[,1]-mean(test[,1]))^2)
++ 
++ 	# cvno=1
++ 	# train <- dat2[xid!=cvno,]
++ 	# test <- dat2[xid==cvno,]
++ 	# set.seed(2015)
++ 	# for (i in 2:7)
++ 	# 	train[,i] <- jitter(train[,i], amount=diff(range(train[,i]))/100)
++ 	# for (i in 1)
++ 	# 	train[,i] <- jitter(train[,i], amount=diff(range(train[,i]))/10)
++ 	# par(mfrow=c(3,3));sapply(1:7,function(i) hist(train[,i],breaks=200))
++ 
++ 	#pr <- run.mclust_v2(X=train, sampsize=nrow(train), seedno=2015, cmax=30)
++ 	# Need a subsample of rows for speed purposes:
++ 	#pr <- run.mclust_v2(X=train, sampsize=2500, seedno=2015, cmax=30)
++ 	pr <- run.mclust_v2(X=train, sampsize=4000, seedno=2015, cmax=30)
++ 	bl <- exp(pr$bic/pr$n); bl <- bl/sum(bl)
++ 	wl <- pr$wt * rep(bl, 1:length(bl)); wl <- wl/sum(wl)
++ 	opt.beta <- 1
++ 
++ 	so.dir="../../code"
++ 	out <- MPDPM(X=train, S=pr$mat, wl=wl, n=40, J=1000,
++ 			 Burn=1000, Thin=5, seed="patrick",
++ 	         a=1, b=opt.beta, so.dir=so.dir, Xtest=test,
++ 			 yind=1, out.type=4, printlevel=2, iterprint=1000)
++ 	pred6 <- out * ssd + sm
++ 	res[cvno,6] <- sum((truth-pred6)^2)
++ 	cat('\n\n ==== Post-MPDPM results for cvno =',cvno,'::',round(res[cvno,1:6],4),'\n\n')
++ 
++ 	out <- DPMG(X=train, S=pr$mat[,,1], wl=wl[1], n=40, J=1000,
++ 			 Burn=2000, Thin=10, seed="patrick", kappa=1,
++ 	         a=1, b=opt.beta, so.dir=so.dir, Xtest=test,
++ 			 yind=1, out.type=4, printlevel=2, iterprint=1000)
++ 	pred7 <- out * ssd + sm
++ 	res[cvno,7] <- sum((truth-pred7)^2)
++ 
++ 	cat('\n ***** \n ***** \n')
++ 	cat('Results for cvno =',cvno,'::',round(res[cvno,],1),'\n')
++ 	cat('\nTotals at cvno =',cvno,'::',round(colSums(res, na.rm=T),1))
++ 	cat('\n ***** \n ***** ')
++ 
++ 	savename <- paste("run_v3_", filecode, ".Rdata", sep="")
++ 	pred <- rbind(pred, cbind(cvno, pred2, pred3, pred4, pred6, pred7))
++ 	save(res, pred, file=savename)
++ }
+     |      Out-of-bag   |       Test set    |
+Tree |      MSE  %Var(y) |      MSE  %Var(y) |
+ 100 |   0.5907    59.13 |   0.5315    56.70 |
+ 200 |   0.5905    59.11 |   0.5299    56.53 |
+ 300 |   0.5884    58.90 |   0.5313    56.68 |
+ 400 |   0.5879    58.85 |   0.5332    56.88 |
+ 500 |   0.5882    58.88 |   0.5294    56.48 |
+ 600 |    0.587    58.76 |   0.5279    56.31 |
+ 700 |    0.587    58.76 |   0.5274    56.27 |
+ 800 |    0.586    58.66 |   0.5267    56.18 |
+ 900 |   0.5862    58.68 |   0.5243    55.93 |
+1000 |   0.5865    58.71 |   0.5253    56.03 |
+1100 |   0.5863    58.69 |   0.5246    55.97 |
+1200 |   0.5864    58.70 |   0.5232    55.81 |
+1300 |   0.5865    58.70 |   0.5243    55.93 |
+1400 |   0.5862    58.68 |   0.5236    55.86 |
+1500 |   0.5866    58.72 |    0.523    55.79 |
+3.320117e+00 
+         114 
+0.000000e+00 
+1.892409e-05 
+ kNN: initial k = 5 ... with best k = 4  ( 1 -- 15 )
+
+
+Preliminary results for cvno = 1 :: 11008.48 6141.827 6490.174 5801.251 6542.38 
+
+30:: 1 XXX 0 / 2 VEV 432.9 / 3 VEV 763.7 / 4 VEV 846.6 / 5 VEV 947 / 6 VEV 1243.1 / 7 VEV 1502.4 / 8 VEV 1721.6 / 9 VEV 1600.7 / 10 VEV 1958.7 / 11 VEV 2318.8 / 12 VEV 2476.9 / 13 VEV 2143.3 / 14 VEV 2210.9 / 15 VEV 2218.7 / 16 VEV 2302.4 / 17 VEV 2703 / 18 VEV 2460 / 19 VEV 2638.9 / 20 VEV 2810.4 / 21 VEV 2844.2 / 22 VEV 2705.7 / 23 VEV 2987.7 / 24 VEV 2925.9 / 25 VEV 2806.4 / 26 VEV 2717.9 / 27 VEV 2772.3 / 28 VEV 3044.1 / 29 VEV 3147.4 / 30 VEV 3211.8 / 
+For seedno 2015 mclust finished ( 30 )  Best bic groups are:  30 29 28 23 24 21 20 25 
+
+K-Mix program input: N=988 (Ncomplete=988, Nincomplete=0), d=5-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=7.  Read (SIGMA_l,w_l) for l=1..465.  Seed=patrick
+    With Burn=1000, Thin=5, and Samples=1000, there will 6000 draws.
+ -- finished iteration # 1000 --
+ -- finished iteration # 2000 --
+ -- finished iteration # 3000 --
+ -- finished iteration # 4000 --
+ -- finished iteration # 5000 --
+ -- finished iteration # 6000 --
+C program finished normally.
+Making predictions * 
+
+
+ ==== Post-MPDPM results for cvno = 1 :: 11008.48 6141.827 6490.174 5801.251 6542.38 5505.699 
+
+
+K-Mix program input: N=988 (Ncomplete=988, Nincomplete=0), d=5-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=7.  Read (SIGMA_l,w_l) for l=1..1.  Seed=patrick
+    With Burn=2000, Thin=10, and Samples=1000, there will 12000 draws.
+ -- finished iteration # 1000 --
+ -- finished iteration # 2000 --
+ -- finished iteration # 3000 --
+ -- finished iteration # 4000 --
+ -- finished iteration # 5000 --
+ -- finished iteration # 6000 --
+ -- finished iteration # 7000 --
+ -- finished iteration # 8000 --
+ -- finished iteration # 9000 --
+ -- finished iteration # 10000 --
+ -- finished iteration # 11000 --
+ -- finished iteration # 12000 --
+C program finished normally.
+Making predictions * 
+
+ ***** 
+ ***** 
+Results for cvno = 1 :: 11008.5 6141.8 6490.2 5801.3 6542.4 5505.7 6374.6 
+
+Totals at cvno = 1 :: 11008.5 6141.8 6490.2 5801.3 6542.4 5505.7 6374.6
+ ***** 
+ *****      |      Out-of-bag   |       Test set    |
+Tree |      MSE  %Var(y) |      MSE  %Var(y) |
+ 100 |   0.5856    58.62 |   0.5062    57.39 |
+ 200 |   0.5838    58.44 |   0.5051    57.27 |
+ 300 |   0.5842    58.48 |   0.5064    57.42 |
+ 400 |   0.5836    58.42 |    0.503    57.03 |
+ 500 |   0.5846    58.52 |   0.4985    56.52 |
+ 600 |   0.5847    58.53 |   0.4988    56.55 |
+ 700 |   0.5854    58.60 |   0.4992    56.60 |
+ 800 |   0.5848    58.54 |   0.4998    56.67 |
+ 900 |   0.5846    58.52 |   0.5002    56.71 |
+1000 |   0.5843    58.48 |   0.5022    56.93 |
+1100 |   0.5842    58.48 |   0.5027    57.00 |
+1200 |   0.5845    58.51 |   0.5024    56.96 |
+1300 |   0.5843    58.49 |   0.5022    56.94 |
+1400 |   0.5841    58.47 |   0.5016    56.87 |
+1500 |   0.5838    58.44 |   0.5013    56.84 |
+3.320117e+00 
+         114 
+0.000000e+00 
+1.887861e-05 
+ kNN: initial k = 5 ... with best k = 4  ( 1 -- 15 )
+
+
+Preliminary results for cvno = 2 :: 10384.94 5903.117 7787.207 6360.62 7675.445 
+
+30:: 1 XXX 0 / 2 VVV 417.7 / 3 VEV 485.4 / 4 VEV 1071.8 / 5 VEV 1009.9 / 6 VEV 1194.2 / 7 VEV 1784.1 / 8 VEV 1674.8 / 9 VEV 1981.2 / 10 VEV 1854.5 / 11 VEV 1982.5 / 12 VEV 2252 / 13 VEV 2290.2 / 14 VEV 2346 / 15 VEV 2830.9 / 16 VEV 2677 / 17 VEV 2521.7 / 18 EEV 2421.4 / 19 VEV 2976 / 20 VEV 3251.8 / 21 VEV 3670.6 / 22 VEV 3616.9 / 23 VEV 3657.3 / 24 VEV 3751.6 / 25 VEV 3457.8 / 26 VEV 3465.3 / 27 VEV 3700.4 / 28 VEV 4004.5 / 29 VEV 3683.7 / 30 VEV 3942.2 / 
+For seedno 2015 mclust finished ( 30 )  Best bic groups are:  28 30 24 27 29 21 23 22 
+
+K-Mix program input: N=988 (Ncomplete=988, Nincomplete=0), d=5-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=7.  Read (SIGMA_l,w_l) for l=1..465.  Seed=patrick
+    With Burn=1000, Thin=5, and Samples=1000, there will 6000 draws.
+ -- finished iteration # 1000 --
+ -- finished iteration # 2000 --
+ -- finished iteration # 3000 --
+ -- finished iteration # 4000 --
+ -- finished iteration # 5000 --
+ -- finished iteration # 6000 --
+C program finished normally.
+Making predictions * 
+
+
+ ==== Post-MPDPM results for cvno = 2 :: 10384.94 5903.117 7787.207 6360.62 7675.445 5949.485 
+
+
+K-Mix program input: N=988 (Ncomplete=988, Nincomplete=0), d=5-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=7.  Read (SIGMA_l,w_l) for l=1..1.  Seed=patrick
+    With Burn=2000, Thin=10, and Samples=1000, there will 12000 draws.
+ -- finished iteration # 1000 --
+ -- finished iteration # 2000 --
+ -- finished iteration # 3000 --
+ -- finished iteration # 4000 --
+ -- finished iteration # 5000 --
+ -- finished iteration # 6000 --
+ -- finished iteration # 7000 --
+ -- finished iteration # 8000 --
+ -- finished iteration # 9000 --
+ -- finished iteration # 10000 --
+ -- finished iteration # 11000 --
+ -- finished iteration # 12000 --
+C program finished normally.
+Making predictions * 
+
+ ***** 
+ ***** 
+Results for cvno = 2 :: 10384.9 5903.1 7787.2 6360.6 7675.4 5949.5 7060.1 
+
+Totals at cvno = 2 :: 21393.4 12044.9 14277.4 12161.9 14217.8 11455.2 13434.7
+ ***** 
+ *****      |      Out-of-bag   |       Test set    |
+Tree |      MSE  %Var(y) |      MSE  %Var(y) |
+ 100 |   0.5994    60.00 |    0.429    41.25 |
+ 200 |   0.5945    59.51 |   0.4374    42.06 |
+ 300 |   0.5955    59.61 |   0.4371    42.04 |
+ 400 |   0.5952    59.58 |   0.4331    41.65 |
+ 500 |   0.5965    59.71 |   0.4275    41.11 |
+ 600 |   0.5954    59.60 |   0.4258    40.94 |
+ 700 |   0.5958    59.64 |   0.4262    40.98 |
+ 800 |   0.5952    59.58 |   0.4262    40.98 |
+ 900 |   0.5951    59.57 |   0.4254    40.91 |
+1000 |   0.5955    59.61 |   0.4261    40.97 |
+1100 |   0.5954    59.60 |   0.4259    40.96 |
+1200 |   0.5954    59.60 |   0.4263    40.99 |
+1300 |   0.5953    59.59 |   0.4254    40.91 |
+1400 |   0.5952    59.58 |   0.4259    40.96 |
+1500 |    0.595    59.56 |   0.4267    41.04 |
+3.320117e+00 
+         114 
+0.000000e+00 
+ 1.89848e-05 
+ kNN: initial k = 5 ... with best k = 4  ( 1 -- 15 )
+
+
+Preliminary results for cvno = 3 :: 12163.95 4991.676 7240.676 5470.855 7301.01 
+
+30:: 1 XXX 0 / 2 VEV 428.2 / 3 VVV 754.4 / 4 VEV 801.9 / 5 VVV 1101.1 / 6 VVV 1739.9 / 7 VVV 1311.1 / 8 VEV 1558.6 / 9 VEV 1800.1 / 10 VEV 2016.9 / 11 VEV 2026.9 / 12 VEV 2657.7 / 13 VEV 2320.5 / 14 VEV 2632.5 / 15 VEV 2611 / 16 VEV 2788.5 / 17 VEV 2976.3 / 18 VEV 3083.1 / 19 VEV 2960.6 / 20 VEV 2575.9 / 21 VEV 2528.5 / 22 VEV 2726.7 / 23 VEV 2443.5 / 24 VEV 2799.2 / 25 VEV 2359.9 / 26 VEV 3045.2 / 27 VEV 2481.3 / 28 VEV 3388.7 / 29 VEV 3262.6 / 30 VEV 3158.1 / 
+For seedno 2015 mclust finished ( 30 )  Best bic groups are:  28 29 30 18 26 17 19 24 
+
+K-Mix program input: N=988 (Ncomplete=988, Nincomplete=0), d=5-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=7.  Read (SIGMA_l,w_l) for l=1..465.  Seed=patrick
+    With Burn=1000, Thin=5, and Samples=1000, there will 6000 draws.
+ -- finished iteration # 1000 --
+ -- finished iteration # 2000 --
+ -- finished iteration # 3000 --
+ -- finished iteration # 4000 --
+ -- finished iteration # 5000 --
+ -- finished iteration # 6000 --
+C program finished normally.
+Making predictions * 
+
+
+ ==== Post-MPDPM results for cvno = 3 :: 12163.95 4991.676 7240.676 5470.855 7301.01 4600.17 
+
+
+K-Mix program input: N=988 (Ncomplete=988, Nincomplete=0), d=5-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=7.  Read (SIGMA_l,w_l) for l=1..1.  Seed=patrick
+    With Burn=2000, Thin=10, and Samples=1000, there will 12000 draws.
+ -- finished iteration # 1000 --
+ -- finished iteration # 2000 --
+ -- finished iteration # 3000 --
+ -- finished iteration # 4000 --
+ -- finished iteration # 5000 --
+ -- finished iteration # 6000 --
+ -- finished iteration # 7000 --
+ -- finished iteration # 8000 --
+ -- finished iteration # 9000 --
+ -- finished iteration # 10000 --
+ -- finished iteration # 11000 --
+ -- finished iteration # 12000 --
+C program finished normally.
+Making predictions * 
+
+ ***** 
+ ***** 
+Results for cvno = 3 :: 12163.9 4991.7 7240.7 5470.9 7301 4600.2 6239.7 
+
+Totals at cvno = 3 :: 33557.4 17036.6 21518.1 17632.7 21518.8 16055.4 19674.4
+ ***** 
+ *****      |      Out-of-bag   |       Test set    |
+Tree |      MSE  %Var(y) |      MSE  %Var(y) |
+ 100 |   0.5923    59.29 |   0.6399    52.80 |
+ 200 |   0.5886    58.92 |   0.6472    53.40 |
+ 300 |   0.5888    58.94 |   0.6436    53.10 |
+ 400 |   0.5885    58.91 |   0.6421    52.98 |
+ 500 |   0.5884    58.89 |    0.641    52.89 |
+ 600 |   0.5882    58.88 |   0.6431    53.06 |
+ 700 |   0.5883    58.89 |    0.642    52.97 |
+ 800 |   0.5881    58.87 |   0.6423    53.00 |
+ 900 |   0.5886    58.92 |   0.6436    53.11 |
+1000 |    0.589    58.96 |   0.6448    53.20 |
+1100 |   0.5891    58.97 |   0.6453    53.24 |
+1200 |    0.589    58.96 |   0.6437    53.11 |
+1300 |   0.5887    58.93 |    0.644    53.13 |
+1400 |   0.5888    58.94 |   0.6436    53.10 |
+1500 |   0.5887    58.93 |   0.6441    53.15 |
+3.320117e+00 
+         114 
+0.000000e+00 
+1.861385e-05 
+ kNN: initial k = 5 ... with best k = 4  ( 1 -- 15 )
+
+
+Preliminary results for cvno = 4 :: 14031.64 7457.579 8592.976 7818.859 8634.998 
+
+30:: 1 XXX 0 / 2 VEV 434.2 / 3 VEV 492.3 / 4 VEV 814 / 5 VVV 1708.1 / 6 VVV 2185.1 / 7 VEV 1669.9 / 8 VEV 1637.6 / 9 VEV 1644.9 / 10 VEV 1851 / 11 VEV 1806.1 / 12 VEV 2096.6 / 13 VEV 2020.2 / 14 VEV 2608.5 / 15 VEV 2658.7 / 16 VEV 2725.5 / 17 VEV 2726.1 / 18 EEV 2441.2 / 19 VEV 3150.8 / 20 VEV 2019.9 / 21 EEV 2485.4 / 22 EEV 2417 / 23 EEV 2560.5 / 24 VEV 3329.7 / 25 VEV 3708.1 / 26 VEV 3048 / 27 VEV 3429.5 / 28 VEV 3105.4 / 29 VEV 3152.4 / 30 VEV 3169.7 / 
+For seedno 2015 mclust finished ( 30 )  Best bic groups are:  25 27 24 30 29 19 28 26 
+
+K-Mix program input: N=988 (Ncomplete=988, Nincomplete=0), d=5-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=7.  Read (SIGMA_l,w_l) for l=1..465.  Seed=patrick
+    With Burn=1000, Thin=5, and Samples=1000, there will 6000 draws.
+ -- finished iteration # 1000 --
+ -- finished iteration # 2000 --
+ -- finished iteration # 3000 --
+ -- finished iteration # 4000 --
+ -- finished iteration # 5000 --
+ -- finished iteration # 6000 --
+C program finished normally.
+Making predictions * 
+
+
+ ==== Post-MPDPM results for cvno = 4 :: 14031.64 7457.579 8592.976 7818.859 8634.998 6882.4 
+
+
+K-Mix program input: N=988 (Ncomplete=988, Nincomplete=0), d=5-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=7.  Read (SIGMA_l,w_l) for l=1..1.  Seed=patrick
+    With Burn=2000, Thin=10, and Samples=1000, there will 12000 draws.
+ -- finished iteration # 1000 --
+ -- finished iteration # 2000 --
+ -- finished iteration # 3000 --
+ -- finished iteration # 4000 --
+ -- finished iteration # 5000 --
+ -- finished iteration # 6000 --
+ -- finished iteration # 7000 --
+ -- finished iteration # 8000 --
+ -- finished iteration # 9000 --
+ -- finished iteration # 10000 --
+ -- finished iteration # 11000 --
+ -- finished iteration # 12000 --
+C program finished normally.
+Making predictions * 
+
+ ***** 
+ ***** 
+Results for cvno = 4 :: 14031.6 7457.6 8593 7818.9 8635 6882.4 8096.8 
+
+Totals at cvno = 4 :: 47589 24494.2 30111 25451.6 30153.8 22937.8 27771.2
+ ***** 
+ *****      |      Out-of-bag   |       Test set    |
+Tree |      MSE  %Var(y) |      MSE  %Var(y) |
+ 100 |   0.5729    57.35 |   0.8887    69.73 |
+ 200 |   0.5726    57.31 |   0.8699    68.25 |
+ 300 |   0.5726    57.31 |   0.8798    69.03 |
+ 400 |   0.5737    57.43 |   0.8804    69.08 |
+ 500 |   0.5741    57.47 |   0.8835    69.32 |
+ 600 |   0.5743    57.49 |   0.8798    69.03 |
+ 700 |   0.5748    57.54 |   0.8801    69.05 |
+ 800 |   0.5749    57.55 |   0.8792    68.98 |
+ 900 |    0.575    57.56 |   0.8798    69.03 |
+1000 |   0.5754    57.60 |   0.8802    69.06 |
+1100 |   0.5751    57.57 |    0.881    69.12 |
+1200 |   0.5749    57.54 |   0.8788    68.95 |
+1300 |   0.5753    57.58 |   0.8789    68.96 |
+1400 |   0.5752    57.58 |   0.8783    68.91 |
+1500 |   0.5752    57.57 |   0.8796    69.01 |
+3.320117e+00 
+         114 
+0.000000e+00 
+1.851129e-05 
+ kNN: initial k = 5 ... with best k = 5  ( 1 -- 15 )
+
+
+Preliminary results for cvno = 5 :: 14774.15 10195.66 8023.495 11421.4 8155.57 
+
+30:: 1 XXX 0 / 2 VEV 438.8 / 3 VEV 544.1 / 4 VEV 920.1 / 5 VVV 1140.1 / 6 VEV 1158.7 / 7 VEV 1187.3 / 8 VEV 1644.8 / 9 VEV 1563.3 / 10 VEV 1648.6 / 11 VEV 2021.3 / 12 VEV 2200.4 / 13 VEV 2680.9 / 14 VEV 2807.2 / 15 VEV 2652.5 / 16 VEV 2826.7 / 17 VEV 2841.1 / 18 VEV 2739.6 / 19 VEV 2740.2 / 20 VEV 3255.7 / 21 VEV 2822.2 / 22 VEV 2557.5 / 23 VEV 2635.6 / 24 VEV 3067.7 / 25 VEV 3246.5 / 26 VEV 3219.6 / 27 VEV 3304.4 / 28 VEV 3501.5 / 29 VEV 3502 / 30 VEV 3626.2 / 
+For seedno 2015 mclust finished ( 30 )  Best bic groups are:  30 29 28 27 20 25 26 24 
+
+K-Mix program input: N=988 (Ncomplete=988, Nincomplete=0), d=5-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=7.  Read (SIGMA_l,w_l) for l=1..465.  Seed=patrick
+    With Burn=1000, Thin=5, and Samples=1000, there will 6000 draws.
+ -- finished iteration # 1000 --
+ -- finished iteration # 2000 --
+ -- finished iteration # 3000 --
+ -- finished iteration # 4000 --
+ -- finished iteration # 5000 --
+ -- finished iteration # 6000 --
+C program finished normally.
+Making predictions * 
+
+
+ ==== Post-MPDPM results for cvno = 5 :: 14774.15 10195.66 8023.495 11421.4 8155.57 8822.051 
+
+
+K-Mix program input: N=988 (Ncomplete=988, Nincomplete=0), d=5-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=7.  Read (SIGMA_l,w_l) for l=1..1.  Seed=patrick
+    With Burn=2000, Thin=10, and Samples=1000, there will 12000 draws.
+ -- finished iteration # 1000 --
+ -- finished iteration # 2000 --
+ -- finished iteration # 3000 --
+ -- finished iteration # 4000 --
+ -- finished iteration # 5000 --
+ -- finished iteration # 6000 --
+ -- finished iteration # 7000 --
+ -- finished iteration # 8000 --
+ -- finished iteration # 9000 --
+ -- finished iteration # 10000 --
+ -- finished iteration # 11000 --
+ -- finished iteration # 12000 --
+C program finished normally.
+Making predictions * 
+
+ ***** 
+ ***** 
+Results for cvno = 5 :: 14774.1 10195.7 8023.5 11421.4 8155.6 8822.1 8816.2 
+
+Totals at cvno = 5 :: 62363.2 34689.9 38134.5 36873 38309.4 31759.8 36587.4
+ ***** 
+ *****      |      Out-of-bag   |       Test set    |
+Tree |      MSE  %Var(y) |      MSE  %Var(y) |
+ 100 |   0.6083    60.89 |   0.4506    31.93 |
+ 200 |   0.6015    60.21 |   0.4577    32.43 |
+ 300 |   0.6027    60.33 |   0.4552    32.25 |
+ 400 |   0.6017    60.23 |   0.4549    32.23 |
+ 500 |   0.6011    60.17 |   0.4535    32.13 |
+ 600 |   0.6021    60.27 |   0.4512    31.96 |
+ 700 |   0.6022    60.29 |   0.4487    31.79 |
+ 800 |   0.6026    60.32 |   0.4462    31.61 |
+ 900 |   0.6024    60.30 |   0.4459    31.59 |
+1000 |   0.6022    60.28 |   0.4454    31.56 |
+1100 |   0.6024    60.30 |   0.4466    31.64 |
+1200 |   0.6023    60.29 |   0.4463    31.62 |
+1300 |   0.6019    60.25 |   0.4464    31.63 |
+1400 |   0.6018    60.24 |   0.4464    31.62 |
+1500 |   0.6017    60.23 |    0.446    31.60 |
+3.320117e+00 
+         114 
+0.000000e+00 
+1.883033e-05 
+ kNN: initial k = 5 ... with best k = 5  ( 1 -- 15 )
+
+
+Preliminary results for cvno = 6 :: 15879.11 5017.14 6742.712 6196.463 7030.535 
+
+30:: 1 XXX 0 / 2 VEV 428 / 3 VEV 772.3 / 4 VEV 901.9 / 5 VVV 1007 / 6 VEV 1230.7 / 7 VEV 1379 / 8 VEV 1616.3 / 9 VEV 1697.7 / 10 VEV 1904.5 / 11 VEV 1876.4 / 12 VEV 2332 / 13 VEV 2809.1 / 14 VEV 2461.4 / 15 EEV 2163.6 / 16 VEV 2448 / 17 VEV 2330.8 / 18 VEV 2149.6 / 19 VEV 2472.7 / 20 VEV 2572.1 / 21 VEV 2472.4 / 22 VEV 2745.6 / 23 EEV 2624.9 / 24 VEV 3119.1 / 25 VEV 3105.7 / 26 VEV 3556.4 / 27 VEV 3132 / 28 VEV 3213 / 29 VEV 3310.4 / 30 VEV 3354.3 / 
+For seedno 2015 mclust finished ( 30 )  Best bic groups are:  26 30 29 28 27 24 25 13 
+
+K-Mix program input: N=989 (Ncomplete=989, Nincomplete=0), d=5-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=7.  Read (SIGMA_l,w_l) for l=1..465.  Seed=patrick
+    With Burn=1000, Thin=5, and Samples=1000, there will 6000 draws.
+ -- finished iteration # 1000 --
+ -- finished iteration # 2000 --
+ -- finished iteration # 3000 --
+ -- finished iteration # 4000 --
+ -- finished iteration # 5000 --
+ -- finished iteration # 6000 --
+C program finished normally.
+Making predictions * 
+
+
+ ==== Post-MPDPM results for cvno = 6 :: 15879.11 5017.14 6742.712 6196.463 7030.535 5433.296 
+
+
+K-Mix program input: N=989 (Ncomplete=989, Nincomplete=0), d=5-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=7.  Read (SIGMA_l,w_l) for l=1..1.  Seed=patrick
+    With Burn=2000, Thin=10, and Samples=1000, there will 12000 draws.
+ -- finished iteration # 1000 --
+ -- finished iteration # 2000 --
+ -- finished iteration # 3000 --
+ -- finished iteration # 4000 --
+ -- finished iteration # 5000 --
+ -- finished iteration # 6000 --
+ -- finished iteration # 7000 --
+ -- finished iteration # 8000 --
+ -- finished iteration # 9000 --
+ -- finished iteration # 10000 --
+ -- finished iteration # 11000 --
+ -- finished iteration # 12000 --
+C program finished normally.
+Making predictions * 
+
+ ***** 
+ ***** 
+Results for cvno = 6 :: 15879.1 5017.1 6742.7 6196.5 7030.5 5433.3 5889.6 
+
+Totals at cvno = 6 :: 78242.3 39707 44877.2 43069.4 45339.9 37193.1 42477
+ ***** 
+ *****      |      Out-of-bag   |       Test set    |
+Tree |      MSE  %Var(y) |      MSE  %Var(y) |
+ 100 |   0.5981    59.87 |   0.6575    42.74 |
+ 200 |   0.5999    60.05 |   0.6357    41.32 |
+ 300 |   0.5986    59.92 |   0.6277    40.80 |
+ 400 |   0.5974    59.80 |   0.6302    40.96 |
+ 500 |   0.5961    59.67 |   0.6344    41.23 |
+ 600 |   0.5966    59.72 |   0.6329    41.14 |
+ 700 |   0.5965    59.71 |   0.6318    41.07 |
+ 800 |   0.5966    59.72 |   0.6299    40.94 |
+ 900 |   0.5967    59.73 |    0.632    41.08 |
+1000 |   0.5967    59.73 |   0.6328    41.13 |
+1100 |   0.5965    59.71 |   0.6326    41.12 |
+1200 |   0.5964    59.70 |   0.6328    41.13 |
+1300 |   0.5963    59.69 |   0.6316    41.05 |
+1400 |   0.5965    59.71 |   0.6335    41.18 |
+1500 |   0.5964    59.70 |   0.6312    41.03 |
+3.320117e+00 
+         114 
+0.000000e+00 
+1.907967e-05 
+ kNN: initial k = 5 ... with best k = 4  ( 1 -- 15 )
+
+
+Preliminary results for cvno = 7 :: 17233.33 7070.496 9010.522 7005.177 9294.822 
+
+30:: 1 XXX 0 / 2 VEV 424.7 / 3 VVV 735 / 4 VEV 805.8 / 5 VVV 1387.5 / 6 VEV 1002.1 / 7 VEV 1326.1 / 8 VEV 1505.7 / 9 VEV 1993.1 / 10 VEV 2288.1 / 11 VEV 2199.4 / 12 EEV 2024.7 / 13 VEV 2332.2 / 14 VEV 2732.7 / 15 VEV 2401.4 / 16 VEV 2534.3 / 17 VEV 2504.6 / 18 VEV 2596.5 / 19 VEV 2476.2 / 20 VEV 2852.9 / 21 VEV 2994.1 / 22 VEV 2911.5 / 23 VEV 3022.8 / 24 VEV 2952.1 / 25 VEV 3797 / 26 VEV 3066.7 / 27 VEV 3189.6 / 28 VEV 3166.8 / 29 VEV 3438.9 / 30 VEV 3190.4 / 
+For seedno 2015 mclust finished ( 30 )  Best bic groups are:  25 29 30 27 28 26 23 21 
+
+K-Mix program input: N=989 (Ncomplete=989, Nincomplete=0), d=5-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=7.  Read (SIGMA_l,w_l) for l=1..465.  Seed=patrick
+    With Burn=1000, Thin=5, and Samples=1000, there will 6000 draws.
+ -- finished iteration # 1000 --
+ -- finished iteration # 2000 --
+ -- finished iteration # 3000 --
+ -- finished iteration # 4000 --
+ -- finished iteration # 5000 --
+ -- finished iteration # 6000 --
+C program finished normally.
+Making predictions * 
+
+
+ ==== Post-MPDPM results for cvno = 7 :: 17233.33 7070.496 9010.522 7005.177 9294.822 7410.882 
+
+
+K-Mix program input: N=989 (Ncomplete=989, Nincomplete=0), d=5-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=7.  Read (SIGMA_l,w_l) for l=1..1.  Seed=patrick
+    With Burn=2000, Thin=10, and Samples=1000, there will 12000 draws.
+ -- finished iteration # 1000 --
+ -- finished iteration # 2000 --
+ -- finished iteration # 3000 --
+ -- finished iteration # 4000 --
+ -- finished iteration # 5000 --
+ -- finished iteration # 6000 --
+ -- finished iteration # 7000 --
+ -- finished iteration # 8000 --
+ -- finished iteration # 9000 --
+ -- finished iteration # 10000 --
+ -- finished iteration # 11000 --
+ -- finished iteration # 12000 --
+C program finished normally.
+Making predictions * 
+
+ ***** 
+ ***** 
+Results for cvno = 7 :: 17233.3 7070.5 9010.5 7005.2 9294.8 7410.9 8601 
+
+Totals at cvno = 7 :: 95475.6 46777.5 53887.8 50074.6 54634.8 44604 51077.9
+ ***** 
+ *****      |      Out-of-bag   |       Test set    |
+Tree |      MSE  %Var(y) |      MSE  %Var(y) |
+ 100 |   0.5902    59.08 |   0.6019    52.43 |
+ 200 |   0.5887    58.93 |   0.5866    51.10 |
+ 300 |   0.5892    58.98 |   0.5952    51.85 |
+ 400 |   0.5877    58.83 |   0.5981    52.10 |
+ 500 |   0.5869    58.75 |   0.6014    52.39 |
+ 600 |   0.5881    58.87 |   0.5974    52.04 |
+ 700 |   0.5886    58.92 |   0.5981    52.10 |
+ 800 |   0.5881    58.87 |   0.5978    52.07 |
+ 900 |   0.5881    58.87 |   0.5979    52.08 |
+1000 |   0.5872    58.78 |   0.5971    52.02 |
+1100 |   0.5873    58.78 |   0.5983    52.12 |
+1200 |   0.5867    58.73 |   0.5974    52.04 |
+1300 |   0.5862    58.68 |   0.5976    52.06 |
+1400 |   0.5861    58.67 |   0.5974    52.04 |
+1500 |   0.5861    58.67 |   0.5962    51.94 |
+3.320117e+00 
+         114 
+0.000000e+00 
+1.887905e-05 
+ kNN: initial k = 5 ... with best k = 5  ( 1 -- 15 )
+
+
+Preliminary results for cvno = 8 :: 13047.34 6776.308 7473.204 6390.004 7631.978 
+
+30:: 1 XXX 0 / 2 VEV 425.4 / 3 VEV 488.7 / 4 VEV 805.9 / 5 VVV 1308.3 / 6 VEV 1150.4 / 7 VEV 1261.5 / 8 VEV 1477.7 / 9 VEV 1788.5 / 10 VEV 2205.7 / 11 VEV 2107.5 / 12 VEV 2458.6 / 13 VEV 2638.5 / 14 VEV 3041 / 15 VEV 2613 / 16 VEV 3168.8 / 17 VEV 2716.6 / 18 VEV 2410.5 / 19 VEV 2610.9 / 20 VEV 2829.8 / 21 VEV 3037.2 / 22 VEV 3349.1 / 23 VEV 3177.7 / 24 EEV 2295.8 / 25 VEV 2620.7 / 26 VEV 2733.6 / 27 VEV 3085.8 / 28 VEV 3155.8 / 29 VEV 3146.6 / 30 VEV 3510.2 / 
+For seedno 2015 mclust finished ( 30 )  Best bic groups are:  30 22 23 16 28 29 27 14 
+
+K-Mix program input: N=989 (Ncomplete=989, Nincomplete=0), d=5-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=7.  Read (SIGMA_l,w_l) for l=1..465.  Seed=patrick
+    With Burn=1000, Thin=5, and Samples=1000, there will 6000 draws.
+ -- finished iteration # 1000 --
+ -- finished iteration # 2000 --
+ -- finished iteration # 3000 --
+ -- finished iteration # 4000 --
+ -- finished iteration # 5000 --
+ -- finished iteration # 6000 --
+C program finished normally.
+Making predictions * 
+
+
+ ==== Post-MPDPM results for cvno = 8 :: 13047.34 6776.308 7473.204 6390.004 7631.978 5856.362 
+
+
+K-Mix program input: N=989 (Ncomplete=989, Nincomplete=0), d=5-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=7.  Read (SIGMA_l,w_l) for l=1..1.  Seed=patrick
+    With Burn=2000, Thin=10, and Samples=1000, there will 12000 draws.
+ -- finished iteration # 1000 --
+ -- finished iteration # 2000 --
+ -- finished iteration # 3000 --
+ -- finished iteration # 4000 --
+ -- finished iteration # 5000 --
+ -- finished iteration # 6000 --
+ -- finished iteration # 7000 --
+ -- finished iteration # 8000 --
+ -- finished iteration # 9000 --
+ -- finished iteration # 10000 --
+ -- finished iteration # 11000 --
+ -- finished iteration # 12000 --
+C program finished normally.
+Making predictions * 
+
+ ***** 
+ ***** 
+Results for cvno = 8 :: 13047.3 6776.3 7473.2 6390 7632 5856.4 6993.4 
+
+Totals at cvno = 8 :: 108522.9 53553.8 61361 56464.6 62266.7 50460.3 58071.3
+ ***** 
+ *****      |      Out-of-bag   |       Test set    |
+Tree |      MSE  %Var(y) |      MSE  %Var(y) |
+ 100 |   0.5913    59.19 |   0.6482    59.20 |
+ 200 |   0.5876    58.82 |   0.6577    60.07 |
+ 300 |   0.5867    58.73 |   0.6568    59.99 |
+ 400 |   0.5856    58.62 |   0.6538    59.72 |
+ 500 |   0.5842    58.48 |   0.6553    59.85 |
+ 600 |   0.5851    58.57 |   0.6567    59.98 |
+ 700 |   0.5844    58.50 |   0.6593    60.22 |
+ 800 |   0.5843    58.48 |   0.6581    60.11 |
+ 900 |   0.5846    58.52 |   0.6593    60.22 |
+1000 |   0.5844    58.50 |   0.6596    60.25 |
+1100 |   0.5845    58.51 |   0.6595    60.24 |
+1200 |   0.5836    58.42 |   0.6587    60.17 |
+1300 |   0.5834    58.39 |   0.6588    60.17 |
+1400 |   0.5833    58.39 |   0.6584    60.13 |
+1500 |   0.5834    58.40 |   0.6573    60.03 |
+3.320117e+00 
+         114 
+0.000000e+00 
+1.819435e-05 
+ kNN: initial k = 5 ... with best k = 7  ( 1 -- 15 )
+
+
+Preliminary results for cvno = 9 :: 12445.9 7471.617 9730.355 8586.218 9634.485 
+
+30:: 1 XXX 0 / 2 VVV 433 / 3 VVV 502.2 / 4 EEV 819.9 / 5 VEV 1150.5 / 6 VEV 1280.5 / 7 VEV 1618 / 8 VEV 1709.5 / 9 VEV 1791.9 / 10 VEV 1819.8 / 11 VEV 2213.5 / 12 VEV 2248 / 13 VEV 2076.9 / 14 EEV 2418.8 / 15 VEV 2398.7 / 16 EEV 2304.5 / 17 VEV 2472.8 / 18 VEV 2558.1 / 19 VEV 2956.7 / 20 VEV 2625.9 / 21 VEV 2777.2 / 22 VEV 2836.9 / 23 VEV 2873.5 / 24 VEV 3110.8 / 25 VEV 3152.5 / 26 VEV 3325.7 / 27 VEV 3110.9 / 28 VEV 3231.9 / 29 VEV 3381.4 / 30 VEV 3936.3 / 
+For seedno 2015 mclust finished ( 30 )  Best bic groups are:  30 29 26 28 25 27 24 19 
+
+K-Mix program input: N=989 (Ncomplete=989, Nincomplete=0), d=5-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=7.  Read (SIGMA_l,w_l) for l=1..465.  Seed=patrick
+    With Burn=1000, Thin=5, and Samples=1000, there will 6000 draws.
+ -- finished iteration # 1000 --
+ -- finished iteration # 2000 --
+ -- finished iteration # 3000 --
+ -- finished iteration # 4000 --
+ -- finished iteration # 5000 --
+ -- finished iteration # 6000 --
+C program finished normally.
+Making predictions * 
+
+
+ ==== Post-MPDPM results for cvno = 9 :: 12445.9 7471.617 9730.355 8586.218 9634.485 7380.568 
+
+
+K-Mix program input: N=989 (Ncomplete=989, Nincomplete=0), d=5-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=7.  Read (SIGMA_l,w_l) for l=1..1.  Seed=patrick
+    With Burn=2000, Thin=10, and Samples=1000, there will 12000 draws.
+ -- finished iteration # 1000 --
+ -- finished iteration # 2000 --
+ -- finished iteration # 3000 --
+ -- finished iteration # 4000 --
+ -- finished iteration # 5000 --
+ -- finished iteration # 6000 --
+ -- finished iteration # 7000 --
+ -- finished iteration # 8000 --
+ -- finished iteration # 9000 --
+ -- finished iteration # 10000 --
+ -- finished iteration # 11000 --
+ -- finished iteration # 12000 --
+C program finished normally.
+Making predictions * 
+
+ ***** 
+ ***** 
+Results for cvno = 9 :: 12445.9 7471.6 9730.4 8586.2 9634.5 7380.6 7819.5 
+
+Totals at cvno = 9 :: 120968.8 61025.4 71091.3 65050.8 71901.2 57840.9 65890.8
+ ***** 
+ *****      |      Out-of-bag   |       Test set    |
+Tree |      MSE  %Var(y) |      MSE  %Var(y) |
+ 100 |   0.5678    56.84 |   0.9579    83.72 |
+ 200 |   0.5645    56.51 |   0.9681    84.61 |
+ 300 |   0.5657    56.63 |   0.9725    85.00 |
+ 400 |   0.5657    56.63 |   0.9673    84.54 |
+ 500 |   0.5635    56.40 |   0.9626    84.14 |
+ 600 |   0.5643    56.49 |   0.9576    83.70 |
+ 700 |   0.5641    56.46 |   0.9581    83.74 |
+ 800 |   0.5645    56.51 |   0.9588    83.80 |
+ 900 |   0.5647    56.53 |   0.9631    84.17 |
+1000 |   0.5645    56.50 |   0.9645    84.30 |
+1100 |   0.5646    56.51 |   0.9603    83.93 |
+1200 |   0.5644    56.50 |   0.9603    83.94 |
+1300 |   0.5644    56.49 |   0.9605    83.95 |
+1400 |   0.5641    56.47 |   0.9616    84.05 |
+1500 |    0.564    56.46 |   0.9607    83.96 |
+3.320117e+00 
+         114 
+0.000000e+00 
+1.821439e-05 
+ kNN: initial k = 5 ... with best k = 4  ( 1 -- 15 )
+
+
+Preliminary results for cvno = 10 :: 12998.06 10913.65 8743.618 12055.09 8734.451 
+
+30:: 1 XXX 0 / 2 VEV 440.4 / 3 VEV 496.5 / 4 VEV 815.7 / 5 VVV 1231.2 / 6 VVV 1614.4 / 7 VEV 1465.2 / 8 VEV 1931.8 / 9 VEV 1502.7 / 10 VEV 1837.9 / 11 VEV 1863.9 / 12 VEV 2374.4 / 13 VEV 2252.6 / 14 VEV 2568.4 / 15 VEV 2424.9 / 16 VEV 2729.3 / 17 VEV 2933.5 / 18 VEV 2459 / 19 EEV 2437.3 / 20 VEV 2698.7 / 21 VEV 2596.6 / 22 VEV 2547.6 / 23 VEV 3300.7 / 24 VEV 2963.8 / 25 VEV 3059.7 / 26 VEV 2985.4 / 27 VEV 3160.7 / 28 VEV 2933.7 / 29 VEV 3374.3 / 30 VEV 3995.2 / 
+For seedno 2015 mclust finished ( 30 )  Best bic groups are:  30 29 23 27 25 26 24 28 
+
+K-Mix program input: N=989 (Ncomplete=989, Nincomplete=0), d=5-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=7.  Read (SIGMA_l,w_l) for l=1..465.  Seed=patrick
+    With Burn=1000, Thin=5, and Samples=1000, there will 6000 draws.
+ -- finished iteration # 1000 --
+ -- finished iteration # 2000 --
+ -- finished iteration # 3000 --
+ -- finished iteration # 4000 --
+ -- finished iteration # 5000 --
+ -- finished iteration # 6000 --
+C program finished normally.
+Making predictions * 
+
+
+ ==== Post-MPDPM results for cvno = 10 :: 12998.06 10913.65 8743.618 12055.09 8734.451 8436.728 
+
+
+K-Mix program input: N=989 (Ncomplete=989, Nincomplete=0), d=5-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=7.  Read (SIGMA_l,w_l) for l=1..1.  Seed=patrick
+    With Burn=2000, Thin=10, and Samples=1000, there will 12000 draws.
+ -- finished iteration # 1000 --
+ -- finished iteration # 2000 --
+ -- finished iteration # 3000 --
+ -- finished iteration # 4000 --
+ -- finished iteration # 5000 --
+ -- finished iteration # 6000 --
+ -- finished iteration # 7000 --
+ -- finished iteration # 8000 --
+ -- finished iteration # 9000 --
+ -- finished iteration # 10000 --
+ -- finished iteration # 11000 --
+ -- finished iteration # 12000 --
+C program finished normally.
+Making predictions * 
+
+ ***** 
+ ***** 
+Results for cvno = 10 :: 12998.1 10913.6 8743.6 12055.1 8734.5 8436.7 8349 
+
+Totals at cvno = 10 :: 133966.9 71939.1 79834.9 77105.9 80635.7 66277.6 74239.8
+ ***** 
+ *****      |      Out-of-bag   |       Test set    |
+Tree |      MSE  %Var(y) |      MSE  %Var(y) |
+ 100 |   0.5871    58.77 |    0.468    66.75 |
+ 200 |   0.5833    58.39 |   0.4687    66.85 |
+ 300 |   0.5831    58.37 |   0.4708    67.16 |
+ 400 |   0.5821    58.27 |   0.4674    66.67 |
+ 500 |   0.5811    58.17 |   0.4674    66.67 |
+ 600 |   0.5819    58.25 |     0.47    67.04 |
+ 700 |   0.5813    58.19 |   0.4703    67.08 |
+ 800 |   0.5815    58.21 |   0.4682    66.78 |
+ 900 |   0.5807    58.13 |   0.4691    66.91 |
+1000 |   0.5805    58.11 |   0.4691    66.91 |
+1100 |   0.5806    58.12 |   0.4684    66.81 |
+1200 |   0.5808    58.14 |   0.4686    66.84 |
+1300 |   0.5806    58.12 |   0.4695    66.96 |
+1400 |   0.5806    58.12 |   0.4698    67.02 |
+1500 |   0.5802    58.08 |    0.469    66.89 |
+3.320117e+00 
+         114 
+0.000000e+00 
+1.851892e-05 
+ kNN: initial k = 5 ... with best k = 4  ( 1 -- 15 )
+
+
+Preliminary results for cvno = 11 :: 8115.749 5428.748 5189.709 5756.941 5145.241 
+
+30:: 1 XXX 0 / 2 VEV 431.5 / 3 VVV 749.5 / 4 VEV 812.8 / 5 VVV 1437.3 / 6 VVV 1586.9 / 7 VVV 1478.6 / 8 VEV 1917.3 / 9 VEV 1882.1 / 10 VEV 2418 / 11 VEV 2175.2 / 12 VEV 2388.6 / 13 VEV 2575.7 / 14 VEV 2688.4 / 15 VEV 2770.9 / 16 VEV 2535.5 / 17 VEV 2720.5 / 18 VEV 2650.4 / 19 VEV 2562.6 / 20 VEV 2850.9 / 21 VEV 2771.8 / 22 VEV 3072 / 23 VEV 3400 / 24 VEV 3323.8 / 25 VEV 3431.7 / 26 VEV 3086 / 27 VEV 3341.2 / 28 VEV 3730.6 / 29 VEV 3370.3 / 30 VEV 3702.8 / 
+For seedno 2015 mclust finished ( 30 )  Best bic groups are:  28 30 25 23 29 27 24 26 
+
+K-Mix program input: N=989 (Ncomplete=989, Nincomplete=0), d=5-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=7.  Read (SIGMA_l,w_l) for l=1..465.  Seed=patrick
+    With Burn=1000, Thin=5, and Samples=1000, there will 6000 draws.
+ -- finished iteration # 1000 --
+ -- finished iteration # 2000 --
+ -- finished iteration # 3000 --
+ -- finished iteration # 4000 --
+ -- finished iteration # 5000 --
+ -- finished iteration # 6000 --
+C program finished normally.
+Making predictions * 
+
+
+ ==== Post-MPDPM results for cvno = 11 :: 8115.749 5428.748 5189.709 5756.941 5145.241 4652.882 
+
+
+K-Mix program input: N=989 (Ncomplete=989, Nincomplete=0), d=5-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=7.  Read (SIGMA_l,w_l) for l=1..1.  Seed=patrick
+    With Burn=2000, Thin=10, and Samples=1000, there will 12000 draws.
+ -- finished iteration # 1000 --
+ -- finished iteration # 2000 --
+ -- finished iteration # 3000 --
+ -- finished iteration # 4000 --
+ -- finished iteration # 5000 --
+ -- finished iteration # 6000 --
+ -- finished iteration # 7000 --
+ -- finished iteration # 8000 --
+ -- finished iteration # 9000 --
+ -- finished iteration # 10000 --
+ -- finished iteration # 11000 --
+ -- finished iteration # 12000 --
+C program finished normally.
+Making predictions * 
+
+ ***** 
+ ***** 
+Results for cvno = 11 :: 8115.7 5428.7 5189.7 5756.9 5145.2 4652.9 4926.3 
+
+Totals at cvno = 11 :: 142082.6 77367.8 85024.6 82862.9 85780.9 70930.5 79166.2
+ ***** 
+ *****      |      Out-of-bag   |       Test set    |
+Tree |      MSE  %Var(y) |      MSE  %Var(y) |
+ 100 |   0.5955    59.61 |   0.3586    43.16 |
+ 200 |   0.5935    59.41 |   0.3571    42.98 |
+ 300 |   0.5947    59.53 |   0.3555    42.79 |
+ 400 |   0.5941    59.47 |   0.3556    42.80 |
+ 500 |   0.5923    59.29 |   0.3547    42.69 |
+ 600 |    0.593    59.36 |   0.3559    42.84 |
+ 700 |   0.5922    59.28 |   0.3561    42.85 |
+ 800 |   0.5926    59.32 |   0.3565    42.91 |
+ 900 |   0.5918    59.24 |   0.3565    42.91 |
+1000 |   0.5915    59.21 |   0.3568    42.95 |
+1100 |    0.591    59.16 |   0.3573    43.00 |
+1200 |   0.5912    59.18 |   0.3575    43.03 |
+1300 |   0.5911    59.17 |   0.3571    42.98 |
+1400 |    0.591    59.16 |   0.3573    43.01 |
+1500 |   0.5906    59.12 |   0.3573    43.01 |
+3.669297e+00 
+         115 
+0.000000e+00 
+1.930472e-05 
+ kNN: initial k = 5 ... with best k = 5  ( 1 -- 15 )
+
+
+Preliminary results for cvno = 12 :: 9570.707 4116.026 4776.873 5481.345 4962.315 
+
+30:: 1 XXX 0 / 2 VEV 429.9 / 3 VEV 496.9 / 4 VEV 833.9 / 5 VEV 1281.3 / 6 VVV 1491.1 / 7 VEV 1358.2 / 8 VEV 1826.5 / 9 VEV 1867.4 / 10 EEV 1803.1 / 11 EEV 1716.2 / 12 VEV 2418.8 / 13 VEV 2442.5 / 14 VEV 2595.6 / 15 VEV 2365.3 / 16 VEV 2619 / 17 VEV 2625.7 / 18 VEV 2737.5 / 19 VEV 2507 / 20 VEV 2624.4 / 21 VEV 2747.4 / 22 VEV 2909 / 23 VEV 3260.5 / 24 VEV 3586.6 / 25 VEV 3548.4 / 26 VEV 3384.7 / 27 VEV 3596.2 / 28 VEV 3616.4 / 29 VEV 3546.8 / 30 VEV 3623.7 / 
+For seedno 2015 mclust finished ( 30 )  Best bic groups are:  30 28 27 24 25 29 26 23 
+
+K-Mix program input: N=989 (Ncomplete=989, Nincomplete=0), d=5-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=7.  Read (SIGMA_l,w_l) for l=1..465.  Seed=patrick
+    With Burn=1000, Thin=5, and Samples=1000, there will 6000 draws.
+ -- finished iteration # 1000 --
+ -- finished iteration # 2000 --
+ -- finished iteration # 3000 --
+ -- finished iteration # 4000 --
+ -- finished iteration # 5000 --
+ -- finished iteration # 6000 --
+C program finished normally.
+Making predictions * 
+
+
+ ==== Post-MPDPM results for cvno = 12 :: 9570.707 4116.026 4776.873 5481.345 4962.315 3944.244 
+
+
+K-Mix program input: N=989 (Ncomplete=989, Nincomplete=0), d=5-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=7.  Read (SIGMA_l,w_l) for l=1..1.  Seed=patrick
+    With Burn=2000, Thin=10, and Samples=1000, there will 12000 draws.
+ -- finished iteration # 1000 --
+ -- finished iteration # 2000 --
+ -- finished iteration # 3000 --
+ -- finished iteration # 4000 --
+ -- finished iteration # 5000 --
+ -- finished iteration # 6000 --
+ -- finished iteration # 7000 --
+ -- finished iteration # 8000 --
+ -- finished iteration # 9000 --
+ -- finished iteration # 10000 --
+ -- finished iteration # 11000 --
+ -- finished iteration # 12000 --
+C program finished normally.
+Making predictions * 
+
+ ***** 
+ ***** 
+Results for cvno = 12 :: 9570.7 4116 4776.9 5481.3 4962.3 3944.2 4291.8 
+
+Totals at cvno = 12 :: 151653.3 81483.8 89801.5 88344.2 90743.2 74874.8 83457.9
+ ***** 
+ *****      |      Out-of-bag   |       Test set    |
+Tree |      MSE  %Var(y) |      MSE  %Var(y) |
+ 100 |   0.5801    58.07 |   0.5482    79.91 |
+ 200 |   0.5779    57.85 |   0.5556    80.98 |
+ 300 |   0.5769    57.75 |   0.5611    81.78 |
+ 400 |   0.5771    57.77 |   0.5649    82.34 |
+ 500 |   0.5751    57.57 |    0.569    82.93 |
+ 600 |   0.5752    57.58 |   0.5676    82.74 |
+ 700 |   0.5743    57.49 |   0.5672    82.67 |
+ 800 |   0.5745    57.51 |   0.5671    82.66 |
+ 900 |   0.5742    57.48 |   0.5678    82.77 |
+1000 |   0.5743    57.49 |   0.5667    82.59 |
+1100 |   0.5748    57.54 |   0.5658    82.47 |
+1200 |   0.5745    57.51 |   0.5662    82.53 |
+1300 |   0.5746    57.52 |   0.5664    82.55 |
+1400 |   0.5746    57.52 |   0.5649    82.34 |
+1500 |   0.5743    57.49 |   0.5656    82.44 |
+3.320117e+00 
+         114 
+0.000000e+00 
+1.854469e-05 
+ kNN: initial k = 5 ... with best k = 4  ( 1 -- 15 )
+
+
+Preliminary results for cvno = 13 :: 7943.976 6548.906 6157.931 6919.346 6052.601 
+
+30:: 1 XXX 0 / 2 VEV 427.1 / 3 VVV 530.3 / 4 VEV 863.3 / 5 VEV 957.6 / 6 VEV 1320.7 / 7 VEV 1303.1 / 8 VEV 1424.3 / 9 VEV 1882.8 / 10 VEV 2307.9 / 11 VEV 2580.9 / 12 VEV 2837.8 / 13 VEV 2557.1 / 14 VEV 2750.9 / 15 VEV 2847.1 / 16 VEV 2813.1 / 17 VEV 3032.2 / 18 VEV 2870.9 / 19 VEV 3077.7 / 20 VEV 3026.5 / 21 VEV 2819.1 / 22 EEV 2954.1 / 23 EEV 3032.7 / 24 EEV 2836 / 25 VEV 2966.8 / 26 VEV 2893.9 / 27 EEV 2877.3 / 28 VEV 3169.1 / 29 VEV 3636 / 30 VEV 3765.3 / 
+For seedno 2015 mclust finished ( 30 )  Best bic groups are:  30 29 28 19 23 17 20 25 
+
+K-Mix program input: N=989 (Ncomplete=989, Nincomplete=0), d=5-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=7.  Read (SIGMA_l,w_l) for l=1..465.  Seed=patrick
+    With Burn=1000, Thin=5, and Samples=1000, there will 6000 draws.
+ -- finished iteration # 1000 --
+ -- finished iteration # 2000 --
+ -- finished iteration # 3000 --
+ -- finished iteration # 4000 --
+ -- finished iteration # 5000 --
+ -- finished iteration # 6000 --
+C program finished normally.
+Making predictions * 
+
+
+ ==== Post-MPDPM results for cvno = 13 :: 7943.976 6548.906 6157.931 6919.346 6052.601 6062.521 
+
+
+K-Mix program input: N=989 (Ncomplete=989, Nincomplete=0), d=5-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=7.  Read (SIGMA_l,w_l) for l=1..1.  Seed=patrick
+    With Burn=2000, Thin=10, and Samples=1000, there will 12000 draws.
+ -- finished iteration # 1000 --
+ -- finished iteration # 2000 --
+ -- finished iteration # 3000 --
+ -- finished iteration # 4000 --
+ -- finished iteration # 5000 --
+ -- finished iteration # 6000 --
+ -- finished iteration # 7000 --
+ -- finished iteration # 8000 --
+ -- finished iteration # 9000 --
+ -- finished iteration # 10000 --
+ -- finished iteration # 11000 --
+ -- finished iteration # 12000 --
+C program finished normally.
+Making predictions * 
+
+ ***** 
+ ***** 
+Results for cvno = 13 :: 7944 6548.9 6157.9 6919.3 6052.6 6062.5 5660.1 
+
+Totals at cvno = 13 :: 159597.3 88032.7 95959.5 95263.6 96795.8 80937.3 89118
+ ***** 
+ *****      |      Out-of-bag   |       Test set    |
+Tree |      MSE  %Var(y) |      MSE  %Var(y) |
+ 100 |   0.5855    58.61 |   0.6729    67.43 |
+ 200 |   0.5823    58.29 |   0.6715    67.29 |
+ 300 |   0.5813    58.18 |   0.6785    67.99 |
+ 400 |   0.5819    58.25 |   0.6817    68.31 |
+ 500 |   0.5796    58.02 |   0.6823    68.37 |
+ 600 |   0.5796    58.02 |   0.6812    68.26 |
+ 700 |   0.5792    57.98 |    0.682    68.34 |
+ 800 |   0.5793    57.99 |    0.684    68.54 |
+ 900 |   0.5791    57.97 |   0.6811    68.25 |
+1000 |   0.5787    57.93 |    0.682    68.34 |
+1100 |   0.5786    57.92 |   0.6832    68.46 |
+1200 |   0.5786    57.92 |   0.6843    68.57 |
+1300 |   0.5787    57.92 |   0.6843    68.57 |
+1400 |   0.5789    57.95 |   0.6827    68.41 |
+1500 |   0.5785    57.91 |   0.6831    68.44 |
+3.320117e+00 
+         114 
+0.000000e+00 
+1.817212e-05 
+ kNN: initial k = 5 ... with best k = 4  ( 1 -- 15 )
+
+
+Preliminary results for cvno = 14 :: 11419.51 7816.071 9811.485 8799.441 9652.812 
+
+30:: 1 XXX 0 / 2 VVV 429.6 / 3 VEV 530.9 / 4 VVV 758.6 / 5 VEV 897.8 / 6 VEV 1197.8 / 7 VEV 1386.1 / 8 VEV 1858.3 / 9 VEV 1729.4 / 10 VEV 2024.7 / 11 VEV 2068.7 / 12 VEV 2148.3 / 13 VEV 2378.8 / 14 VEV 2478.9 / 15 VEV 2626 / 16 VEV 2496.4 / 17 EEV 2303.3 / 18 VEV 2515.8 / 19 VEV 2791.7 / 20 VEV 2899.5 / 21 VEV 2966.8 / 22 VEV 3068.4 / 23 VEV 3256.4 / 24 VEV 3217 / 25 VEV 3112.2 / 26 VEV 2794.2 / 27 EEV 3096.8 / 28 EEV 3045 / 29 VEV 2933.8 / 30 EEV 2959.8 / 
+For seedno 2015 mclust finished ( 30 )  Best bic groups are:  23 24 25 27 22 28 21 30 
+
+K-Mix program input: N=989 (Ncomplete=989, Nincomplete=0), d=5-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=7.  Read (SIGMA_l,w_l) for l=1..465.  Seed=patrick
+    With Burn=1000, Thin=5, and Samples=1000, there will 6000 draws.
+ -- finished iteration # 1000 --
+ -- finished iteration # 2000 --
+ -- finished iteration # 3000 --
+ -- finished iteration # 4000 --
+ -- finished iteration # 5000 --
+ -- finished iteration # 6000 --
+C program finished normally.
+Making predictions * 
+
+
+ ==== Post-MPDPM results for cvno = 14 :: 11419.51 7816.071 9811.485 8799.441 9652.812 7360.334 
+
+
+K-Mix program input: N=989 (Ncomplete=989, Nincomplete=0), d=5-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=7.  Read (SIGMA_l,w_l) for l=1..1.  Seed=patrick
+    With Burn=2000, Thin=10, and Samples=1000, there will 12000 draws.
+ -- finished iteration # 1000 --
+ -- finished iteration # 2000 --
+ -- finished iteration # 3000 --
+ -- finished iteration # 4000 --
+ -- finished iteration # 5000 --
+ -- finished iteration # 6000 --
+ -- finished iteration # 7000 --
+ -- finished iteration # 8000 --
+ -- finished iteration # 9000 --
+ -- finished iteration # 10000 --
+ -- finished iteration # 11000 --
+ -- finished iteration # 12000 --
+C program finished normally.
+Making predictions * 
+
+ ***** 
+ ***** 
+Results for cvno = 14 :: 11419.5 7816.1 9811.5 8799.4 9652.8 7360.3 8870.9 
+
+Totals at cvno = 14 :: 171016.8 95848.8 105770.9 104063 106448.6 88297.6 97988.9
+ ***** 
+ *****      |      Out-of-bag   |       Test set    |
+Tree |      MSE  %Var(y) |      MSE  %Var(y) |
+ 100 |    0.571    57.16 |   0.8823    95.09 |
+ 200 |   0.5686    56.92 |   0.8802    94.86 |
+ 300 |   0.5676    56.82 |   0.8704    93.80 |
+ 400 |    0.567    56.76 |    0.871    93.87 |
+ 500 |   0.5663    56.69 |   0.8688    93.64 |
+ 600 |   0.5668    56.74 |    0.869    93.65 |
+ 700 |   0.5663    56.69 |   0.8699    93.75 |
+ 800 |   0.5664    56.70 |   0.8696    93.72 |
+ 900 |    0.566    56.65 |   0.8685    93.60 |
+1000 |    0.565    56.56 |   0.8699    93.76 |
+1100 |   0.5655    56.61 |   0.8704    93.80 |
+1200 |   0.5659    56.65 |   0.8695    93.71 |
+1300 |   0.5658    56.64 |   0.8683    93.58 |
+1400 |   0.5653    56.58 |   0.8678    93.53 |
+1500 |   0.5651    56.57 |   0.8681    93.56 |
+3.320117e+00 
+         114 
+0.000000e+00 
+1.866625e-05 
+ kNN: initial k = 5 ... with best k = 5  ( 1 -- 15 )
+
+
+Preliminary results for cvno = 15 :: 10615.26 9931.75 7255.555 10588.73 7369.175 
+
+30:: 1 XXX 0 / 2 VEV 438.5 / 3 VEV 532.1 / 4 VEV 891.2 / 5 VEV 1164.4 / 6 VEV 1171.2 / 7 VEV 1404.5 / 8 VEV 1399.3 / 9 VEV 1615.5 / 10 VEV 1900.2 / 11 VEV 2153.5 / 12 VEV 2440.8 / 13 VEV 2420.7 / 14 VEV 2564 / 15 VEV 2388.8 / 16 VEV 2569.8 / 17 VEV 2904.1 / 18 VEV 2614.8 / 19 VEV 2467.3 / 20 EEV 2260.7 / 21 VEV 2818.3 / 22 VEV 2768.3 / 23 VEV 3159.6 / 24 VEV 2760.3 / 25 VEV 2712.5 / 26 VEV 2624.6 / 27 VEV 2671.8 / 28 VEV 3271.7 / 29 VEV 3220 / 30 VEV 3115 / 
+For seedno 2015 mclust finished ( 30 )  Best bic groups are:  28 29 23 30 17 21 22 24 
+
+K-Mix program input: N=989 (Ncomplete=989, Nincomplete=0), d=5-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=7.  Read (SIGMA_l,w_l) for l=1..465.  Seed=patrick
+    With Burn=1000, Thin=5, and Samples=1000, there will 6000 draws.
+ -- finished iteration # 1000 --
+ -- finished iteration # 2000 --
+ -- finished iteration # 3000 --
+ -- finished iteration # 4000 --
+ -- finished iteration # 5000 --
+ -- finished iteration # 6000 --
+C program finished normally.
+Making predictions * 
+
+
+ ==== Post-MPDPM results for cvno = 15 :: 10615.26 9931.75 7255.555 10588.73 7369.175 9406.486 
+
+
+K-Mix program input: N=989 (Ncomplete=989, Nincomplete=0), d=5-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=7.  Read (SIGMA_l,w_l) for l=1..1.  Seed=patrick
+    With Burn=2000, Thin=10, and Samples=1000, there will 12000 draws.
+ -- finished iteration # 1000 --
+ -- finished iteration # 2000 --
+ -- finished iteration # 3000 --
+ -- finished iteration # 4000 --
+ -- finished iteration # 5000 --
+ -- finished iteration # 6000 --
+ -- finished iteration # 7000 --
+ -- finished iteration # 8000 --
+ -- finished iteration # 9000 --
+ -- finished iteration # 10000 --
+ -- finished iteration # 11000 --
+ -- finished iteration # 12000 --
+C program finished normally.
+Making predictions * 
+
+ ***** 
+ ***** 
+Results for cvno = 15 :: 10615.3 9931.7 7255.6 10588.7 7369.2 9406.5 8261.2 
+
+Totals at cvno = 15 :: 181632.1 105780.6 113026.5 114651.7 113817.8 97704.1 106250.1
+ ***** 
+ *****      |      Out-of-bag   |       Test set    |
+Tree |      MSE  %Var(y) |      MSE  %Var(y) |
+ 100 |   0.5861    58.67 |    0.464    63.08 |
+ 200 |   0.5851    58.56 |   0.4614    62.73 |
+ 300 |   0.5841    58.47 |   0.4623    62.86 |
+ 400 |   0.5845    58.51 |   0.4637    63.04 |
+ 500 |   0.5839    58.45 |   0.4687    63.73 |
+ 600 |   0.5834    58.40 |   0.4688    63.73 |
+ 700 |   0.5831    58.37 |   0.4661    63.37 |
+ 800 |   0.5827    58.33 |   0.4676    63.58 |
+ 900 |   0.5827    58.33 |   0.4687    63.73 |
+1000 |   0.5823    58.29 |   0.4681    63.64 |
+1100 |   0.5827    58.32 |   0.4684    63.69 |
+1200 |    0.583    58.36 |   0.4686    63.71 |
+1300 |   0.5829    58.35 |   0.4688    63.74 |
+1400 |   0.5833    58.39 |   0.4702    63.93 |
+1500 |   0.5829    58.35 |   0.4702    63.92 |
+3.320117e+00 
+         114 
+0.000000e+00 
+1.898894e-05 
+ kNN: initial k = 5 ... with best k = 4  ( 1 -- 15 )
+
+
+Preliminary results for cvno = 16 :: 8501.222 5434.348 6087.39 6321.181 6146.816 
+
+30:: 1 XXX 0 / 2 VVV 432.9 / 3 VEV 493.8 / 4 VEV 810 / 5 VVV 1116.6 / 6 VEV 1105.8 / 7 VVV 1481 / 8 VEV 1486.2 / 9 VEV 1911.7 / 10 VEV 1851.3 / 11 VEV 2214.9 / 12 VEV 1973 / 13 VEV 2116.5 / 14 VEV 2625.9 / 15 VEV 2460.1 / 16 VEV 2568.6 / 17 VEV 2425.5 / 18 VEV 2460.6 / 19 VEV 2770.4 / 20 VEV 2648.4 / 21 VEV 2683.8 / 22 VEV 2573.2 / 23 VEV 2846.8 / 24 VEV 2712.3 / 25 VEV 2684.3 / 26 VEV 3253.4 / 27 VEV 2804.3 / 28 VEV 3198.9 / 29 VEV 3378 / 30 VEV 3649 / 
+For seedno 2015 mclust finished ( 30 )  Best bic groups are:  30 29 26 28 23 27 19 24 
+
+K-Mix program input: N=989 (Ncomplete=989, Nincomplete=0), d=5-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=7.  Read (SIGMA_l,w_l) for l=1..465.  Seed=patrick
+    With Burn=1000, Thin=5, and Samples=1000, there will 6000 draws.
+ -- finished iteration # 1000 --
+ -- finished iteration # 2000 --
+ -- finished iteration # 3000 --
+ -- finished iteration # 4000 --
+ -- finished iteration # 5000 --
+ -- finished iteration # 6000 --
+C program finished normally.
+Making predictions * 
+
+
+ ==== Post-MPDPM results for cvno = 16 :: 8501.222 5434.348 6087.39 6321.181 6146.816 5428.493 
+
+
+K-Mix program input: N=989 (Ncomplete=989, Nincomplete=0), d=5-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=7.  Read (SIGMA_l,w_l) for l=1..1.  Seed=patrick
+    With Burn=2000, Thin=10, and Samples=1000, there will 12000 draws.
+ -- finished iteration # 1000 --
+ -- finished iteration # 2000 --
+ -- finished iteration # 3000 --
+ -- finished iteration # 4000 --
+ -- finished iteration # 5000 --
+ -- finished iteration # 6000 --
+ -- finished iteration # 7000 --
+ -- finished iteration # 8000 --
+ -- finished iteration # 9000 --
+ -- finished iteration # 10000 --
+ -- finished iteration # 11000 --
+ -- finished iteration # 12000 --
+C program finished normally.
+Making predictions * 
+
+ ***** 
+ ***** 
+Results for cvno = 16 :: 8501.2 5434.3 6087.4 6321.2 6146.8 5428.5 5988.4 
+
+Totals at cvno = 16 :: 190133.3 111214.9 119113.9 120972.9 119964.6 103132.6 112238.6
+ ***** 
+ *****      |      Out-of-bag   |       Test set    |
+Tree |      MSE  %Var(y) |      MSE  %Var(y) |
+ 100 |   0.5865    58.71 |   0.4783    59.01 |
+ 200 |   0.5854    58.60 |   0.4836    59.66 |
+ 300 |   0.5841    58.47 |   0.4856    59.91 |
+ 400 |   0.5863    58.69 |   0.4825    59.53 |
+ 500 |   0.5856    58.62 |   0.4847    59.79 |
+ 600 |   0.5862    58.68 |   0.4854    59.88 |
+ 700 |   0.5867    58.73 |   0.4849    59.82 |
+ 800 |   0.5868    58.74 |    0.485    59.83 |
+ 900 |   0.5865    58.71 |   0.4844    59.76 |
+1000 |   0.5862    58.67 |   0.4847    59.80 |
+1100 |   0.5862    58.68 |   0.4862    59.98 |
+1200 |   0.5863    58.68 |   0.4859    59.94 |
+1300 |   0.5862    58.67 |    0.485    59.83 |
+1400 |    0.586    58.66 |   0.4846    59.78 |
+1500 |   0.5861    58.67 |   0.4843    59.74 |
+3.320117e+00 
+         114 
+0.000000e+00 
+ 1.80421e-05 
+ kNN: initial k = 5 ... with best k = 4  ( 1 -- 15 )
+
+
+Preliminary results for cvno = 17 :: 9330.196 5574.035 6043.97 6382.887 5867.225 
+
+30:: 1 XXX 0 / 2 VEV 441.8 / 3 VVV 660 / 4 VVV 913.3 / 5 VVV 1233.6 / 6 VEV 1120.8 / 7 VVV 1746.7 / 8 VEV 1586.1 / 9 VEV 1915.5 / 10 VEV 2142.2 / 11 VEV 2382.8 / 12 VEV 2315.9 / 13 VEV 2530.3 / 14 EEV 2591.4 / 15 EEV 2515.5 / 16 VEV 2635.1 / 17 VEV 2740.9 / 18 VEV 2693.8 / 19 VEV 3173.3 / 20 VEV 2967.7 / 21 VEV 2608.3 / 22 VEV 2650.7 / 23 VEV 2803.6 / 24 VEV 2825.2 / 25 VEV 2701.9 / 26 VEV 2737.1 / 27 VEV 3057 / 28 VEV 2994.7 / 29 VEV 3142.5 / 30 VEV 3385.4 / 
+For seedno 2015 mclust finished ( 30 )  Best bic groups are:  30 19 29 27 28 20 24 23 
+
+K-Mix program input: N=989 (Ncomplete=989, Nincomplete=0), d=5-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=7.  Read (SIGMA_l,w_l) for l=1..465.  Seed=patrick
+    With Burn=1000, Thin=5, and Samples=1000, there will 6000 draws.
+ -- finished iteration # 1000 --
+ -- finished iteration # 2000 --
+ -- finished iteration # 3000 --
+ -- finished iteration # 4000 --
+ -- finished iteration # 5000 --
+ -- finished iteration # 6000 --
+C program finished normally.
+Making predictions * 
+
+
+ ==== Post-MPDPM results for cvno = 17 :: 9330.196 5574.035 6043.97 6382.887 5867.225 5641.937 
+
+
+K-Mix program input: N=989 (Ncomplete=989, Nincomplete=0), d=5-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=7.  Read (SIGMA_l,w_l) for l=1..1.  Seed=patrick
+    With Burn=2000, Thin=10, and Samples=1000, there will 12000 draws.
+ -- finished iteration # 1000 --
+ -- finished iteration # 2000 --
+ -- finished iteration # 3000 --
+ -- finished iteration # 4000 --
+ -- finished iteration # 5000 --
+ -- finished iteration # 6000 --
+ -- finished iteration # 7000 --
+ -- finished iteration # 8000 --
+ -- finished iteration # 9000 --
+ -- finished iteration # 10000 --
+ -- finished iteration # 11000 --
+ -- finished iteration # 12000 --
+C program finished normally.
+Making predictions * 
+
+ ***** 
+ ***** 
+Results for cvno = 17 :: 9330.2 5574 6044 6382.9 5867.2 5641.9 5974.6 
+
+Totals at cvno = 17 :: 199463.5 116788.9 125157.9 127355.8 125831.9 108774.5 118213.1
+ ***** 
+ *****      |      Out-of-bag   |       Test set    |
+Tree |      MSE  %Var(y) |      MSE  %Var(y) |
+ 100 |   0.5829    58.35 |   0.5349    61.23 |
+ 200 |   0.5827    58.33 |   0.5409    61.93 |
+ 300 |   0.5837    58.43 |   0.5368    61.46 |
+ 400 |   0.5839    58.45 |   0.5336    61.09 |
+ 500 |   0.5831    58.37 |   0.5363    61.40 |
+ 600 |   0.5827    58.33 |    0.536    61.36 |
+ 700 |   0.5824    58.30 |   0.5356    61.32 |
+ 800 |   0.5824    58.30 |   0.5358    61.34 |
+ 900 |    0.582    58.26 |   0.5367    61.44 |
+1000 |   0.5825    58.31 |   0.5373    61.51 |
+1100 |   0.5825    58.31 |   0.5376    61.54 |
+1200 |   0.5826    58.32 |   0.5377    61.56 |
+1300 |   0.5826    58.32 |    0.537    61.47 |
+1400 |   0.5827    58.33 |   0.5364    61.41 |
+1500 |   0.5826    58.32 |   0.5366    61.43 |
+3.320117e+00 
+         114 
+0.000000e+00 
+1.882563e-05 
+ kNN: initial k = 5 ... with best k = 4  ( 1 -- 15 )
+
+
+Preliminary results for cvno = 18 :: 10044.84 6170.438 5212.706 5934.65 5290.184 
+
+30:: 1 XXX 0 / 2 VEV 429.2 / 3 VEV 493.4 / 4 VEV 812.5 / 5 VEV 969.8 / 6 VVV 1512 / 7 VVV 1985 / 8 VEV 1442.2 / 9 VEV 1566.7 / 10 VEV 2028.6 / 11 VEV 1733 / 12 VEV 2521.2 / 13 VEV 2517.9 / 14 VEV 2249.2 / 15 VEV 2252.8 / 16 VEV 2308.1 / 17 VEV 2635.5 / 18 VEV 2750.2 / 19 VEV 2233.8 / 20 VEV 3261.3 / 21 VEV 2944.8 / 22 VEV 3115.8 / 23 VEV 2742.3 / 24 VEV 3478.1 / 25 VEV 3009 / 26 VEV 3059.5 / 27 VEV 2941.6 / 28 VEV 3015 / 29 VEV 2981.2 / 30 VEV 2983.6 / 
+For seedno 2015 mclust finished ( 30 )  Best bic groups are:  24 20 22 26 28 25 30 29 
+
+K-Mix program input: N=989 (Ncomplete=989, Nincomplete=0), d=5-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=7.  Read (SIGMA_l,w_l) for l=1..465.  Seed=patrick
+    With Burn=1000, Thin=5, and Samples=1000, there will 6000 draws.
+ -- finished iteration # 1000 --
+ -- finished iteration # 2000 --
+ -- finished iteration # 3000 --
+ -- finished iteration # 4000 --
+ -- finished iteration # 5000 --
+ -- finished iteration # 6000 --
+C program finished normally.
+Making predictions * 
+
+
+ ==== Post-MPDPM results for cvno = 18 :: 10044.84 6170.438 5212.706 5934.65 5290.184 5237.108 
+
+
+K-Mix program input: N=989 (Ncomplete=989, Nincomplete=0), d=5-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=7.  Read (SIGMA_l,w_l) for l=1..1.  Seed=patrick
+    With Burn=2000, Thin=10, and Samples=1000, there will 12000 draws.
+ -- finished iteration # 1000 --
+ -- finished iteration # 2000 --
+ -- finished iteration # 3000 --
+ -- finished iteration # 4000 --
+ -- finished iteration # 5000 --
+ -- finished iteration # 6000 --
+ -- finished iteration # 7000 --
+ -- finished iteration # 8000 --
+ -- finished iteration # 9000 --
+ -- finished iteration # 10000 --
+ -- finished iteration # 11000 --
+ -- finished iteration # 12000 --
+C program finished normally.
+Making predictions * 
+
+ ***** 
+ ***** 
+Results for cvno = 18 :: 10044.8 6170.4 5212.7 5934.6 5290.2 5237.1 4924.3 
+
+Totals at cvno = 18 :: 209508.3 122959.4 130370.6 133290.5 131122 114011.6 123137.5
+ ***** 
+ *****      |      Out-of-bag   |       Test set    |
+Tree |      MSE  %Var(y) |      MSE  %Var(y) |
+ 100 |   0.5901    59.07 |   0.4035    39.58 |
+ 200 |   0.5891    58.97 |   0.3992    39.17 |
+ 300 |   0.5913    59.19 |   0.4033    39.57 |
+ 400 |   0.5923    59.29 |   0.4014    39.38 |
+ 500 |   0.5914    59.20 |    0.403    39.54 |
+ 600 |   0.5913    59.19 |   0.4015    39.39 |
+ 700 |    0.591    59.16 |    0.402    39.44 |
+ 800 |   0.5903    59.09 |   0.4006    39.30 |
+ 900 |   0.5902    59.08 |   0.3994    39.18 |
+1000 |   0.5899    59.05 |   0.3986    39.11 |
+1100 |   0.5901    59.07 |   0.3987    39.11 |
+1200 |   0.5906    59.12 |   0.3978    39.03 |
+1300 |   0.5906    59.12 |   0.3993    39.18 |
+1400 |   0.5904    59.10 |   0.3995    39.19 |
+1500 |   0.5902    59.08 |   0.3989    39.14 |
+3.669297e+00 
+         115 
+0.000000e+00 
+1.945511e-05 
+ kNN: initial k = 5 ... with best k = 4  ( 1 -- 15 )
+
+
+Preliminary results for cvno = 19 :: 11653.68 4561.064 5220.487 5318.873 5429.828 
+
+30:: 1 XXX 0 / 2 VVV 418.4 / 3 VEV 512.8 / 4 VEV 909.8 / 5 VEV 981.2 / 6 VEV 1133.5 / 7 VEV 1236.1 / 8 VEV 1316.1 / 9 VVV 2017.5 / 10 VVV 2025.5 / 11 VEV 2172.5 / 12 VEV 1828 / 13 VEV 2836.8 / 14 VEV 2955.7 / 15 VEV 3201.7 / 16 VEV 3270.8 / 17 VEV 2761.5 / 18 VEV 2941.1 / 19 VEV 2788.5 / 20 VEV 2363.6 / 21 VEV 3155.6 / 22 VEV 3100.6 / 23 VEV 2905.4 / 24 VEV 3197.8 / 25 VEV 2849.4 / 26 VEV 3393.1 / 27 VEV 3099.3 / 28 VEV 3058.1 / 29 VEV 3569.7 / 30 VEV 3070.5 / 
+For seedno 2015 mclust finished ( 30 )  Best bic groups are:  29 26 16 15 24 21 22 27 
+
+K-Mix program input: N=989 (Ncomplete=989, Nincomplete=0), d=5-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=7.  Read (SIGMA_l,w_l) for l=1..465.  Seed=patrick
+    With Burn=1000, Thin=5, and Samples=1000, there will 6000 draws.
+ -- finished iteration # 1000 --
+ -- finished iteration # 2000 --
+ -- finished iteration # 3000 --
+ -- finished iteration # 4000 --
+ -- finished iteration # 5000 --
+ -- finished iteration # 6000 --
+C program finished normally.
+Making predictions * 
+
+
+ ==== Post-MPDPM results for cvno = 19 :: 11653.68 4561.064 5220.487 5318.873 5429.828 4415.816 
+
+
+K-Mix program input: N=989 (Ncomplete=989, Nincomplete=0), d=5-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=7.  Read (SIGMA_l,w_l) for l=1..1.  Seed=patrick
+    With Burn=2000, Thin=10, and Samples=1000, there will 12000 draws.
+ -- finished iteration # 1000 --
+ -- finished iteration # 2000 --
+ -- finished iteration # 3000 --
+ -- finished iteration # 4000 --
+ -- finished iteration # 5000 --
+ -- finished iteration # 6000 --
+ -- finished iteration # 7000 --
+ -- finished iteration # 8000 --
+ -- finished iteration # 9000 --
+ -- finished iteration # 10000 --
+ -- finished iteration # 11000 --
+ -- finished iteration # 12000 --
+C program finished normally.
+Making predictions * 
+
+ ***** 
+ ***** 
+Results for cvno = 19 :: 11653.7 4561.1 5220.5 5318.9 5429.8 4415.8 4197.9 
+
+Totals at cvno = 19 :: 221162 127520.4 135591 138609.3 136551.9 118427.5 127335.4
+ ***** 
+ *****      |      Out-of-bag   |       Test set    |
+Tree |      MSE  %Var(y) |      MSE  %Var(y) |
+ 100 |   0.5808    58.14 |   0.6322    59.20 |
+ 200 |   0.5801    58.07 |   0.6498    60.85 |
+ 300 |   0.5802    58.08 |   0.6441    60.31 |
+ 400 |   0.5811    58.17 |   0.6422    60.14 |
+ 500 |   0.5817    58.23 |   0.6436    60.27 |
+ 600 |   0.5811    58.17 |   0.6464    60.53 |
+ 700 |   0.5808    58.14 |   0.6485    60.72 |
+ 800 |    0.581    58.16 |   0.6495    60.82 |
+ 900 |   0.5807    58.13 |   0.6477    60.66 |
+1000 |   0.5803    58.09 |    0.648    60.68 |
+1100 |   0.5804    58.09 |   0.6486    60.74 |
+1200 |   0.5805    58.11 |   0.6484    60.72 |
+1300 |   0.5808    58.14 |   0.6495    60.82 |
+1400 |   0.5805    58.11 |   0.6482    60.70 |
+1500 |   0.5802    58.08 |   0.6487    60.75 |
+3.320117e+00 
+         114 
+0.000000e+00 
+1.889193e-05 
+ kNN: initial k = 5 ... with best k = 4  ( 1 -- 15 )
+
+
+Preliminary results for cvno = 20 :: 12180.44 7399.154 6263.328 7123.153 6440.63 
+
+30:: 1 XXX 0 / 2 VEV 434.7 / 3 VEV 679.4 / 4 VVV 1418.4 / 5 VVV 1544.3 / 6 VVV 2044.4 / 7 VEV 1518.6 / 8 VEV 2037.2 / 9 VEV 2078.3 / 10 VEV 2062.1 / 11 VEV 2379 / 12 VEV 2557 / 13 VEV 2299 / 14 VEV 2567 / 15 VEV 2706.9 / 16 VEV 2698.3 / 17 VEV 2682.1 / 18 VEV 3082.9 / 19 VEV 2960.9 / 20 VEV 2833 / 21 VEV 2798 / 22 VEV 3277.7 / 23 VEV 3115.8 / 24 VEV 3004.5 / 25 VEV 3276.5 / 26 VEV 3597.5 / 27 VEV 3137.4 / 28 VEV 3231.8 / 29 VEV 3209.8 / 30 VEV 3199 / 
+For seedno 2015 mclust finished ( 30 )  Best bic groups are:  26 22 25 28 29 30 27 23 
+
+K-Mix program input: N=989 (Ncomplete=989, Nincomplete=0), d=5-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=7.  Read (SIGMA_l,w_l) for l=1..465.  Seed=patrick
+    With Burn=1000, Thin=5, and Samples=1000, there will 6000 draws.
+ -- finished iteration # 1000 --
+ -- finished iteration # 2000 --
+ -- finished iteration # 3000 --
+ -- finished iteration # 4000 --
+ -- finished iteration # 5000 --
+ -- finished iteration # 6000 --
+C program finished normally.
+Making predictions * 
+
+
+ ==== Post-MPDPM results for cvno = 20 :: 12180.44 7399.154 6263.328 7123.153 6440.63 6517.312 
+
+
+K-Mix program input: N=989 (Ncomplete=989, Nincomplete=0), d=5-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=7.  Read (SIGMA_l,w_l) for l=1..1.  Seed=patrick
+    With Burn=2000, Thin=10, and Samples=1000, there will 12000 draws.
+ -- finished iteration # 1000 --
+ -- finished iteration # 2000 --
+ -- finished iteration # 3000 --
+ -- finished iteration # 4000 --
+ -- finished iteration # 5000 --
+ -- finished iteration # 6000 --
+ -- finished iteration # 7000 --
+ -- finished iteration # 8000 --
+ -- finished iteration # 9000 --
+ -- finished iteration # 10000 --
+ -- finished iteration # 11000 --
+ -- finished iteration # 12000 --
+C program finished normally.
+Making predictions * 
+
+ ***** 
+ ***** 
+Results for cvno = 20 :: 12180.4 7399.2 6263.3 7123.2 6440.6 6517.3 7393 
+
+Totals at cvno = 20 :: 233342.5 134919.6 141854.4 145732.5 142992.5 124944.8 134728.4
+ ***** 
+ *****      |      Out-of-bag   |       Test set    |
+Tree |      MSE  %Var(y) |      MSE  %Var(y) |
+ 100 |   0.5872    58.78 |   0.4176    55.63 |
+ 200 |   0.5852    58.58 |   0.4203    55.98 |
+ 300 |   0.5851    58.56 |   0.4172    55.58 |
+ 400 |   0.5869    58.75 |   0.4199    55.93 |
+ 500 |   0.5859    58.65 |   0.4244    56.54 |
+ 600 |    0.586    58.66 |   0.4251    56.63 |
+ 700 |   0.5864    58.69 |   0.4256    56.69 |
+ 800 |   0.5856    58.62 |    0.425    56.62 |
+ 900 |   0.5851    58.57 |   0.4267    56.84 |
+1000 |   0.5851    58.57 |   0.4265    56.82 |
+1100 |   0.5851    58.57 |   0.4284    57.07 |
+1200 |   0.5856    58.62 |   0.4281    57.02 |
+1300 |   0.5858    58.64 |   0.4297    57.24 |
+1400 |   0.5857    58.63 |   0.4291    57.16 |
+1500 |   0.5854    58.60 |   0.4281    57.02 |
+3.320117e+00 
+         114 
+0.000000e+00 
+1.890933e-05 
+ kNN: initial k = 5 ... with best k = 4  ( 1 -- 15 )
+
+
+Preliminary results for cvno = 21 :: 8675.598 4947.101 4282.091 5359.548 4244.924 
+
+30:: 1 XXX 0 / 2 VEV 422.2 / 3 VEV 486.2 / 4 VEV 801.1 / 5 VEV 990.3 / 6 VEV 1300.8 / 7 VEV 1288.4 / 8 VEV 1441.3 / 9 VEV 1796.7 / 10 VEV 2154 / 11 VEV 2332.1 / 12 VEV 2347.5 / 13 VEV 2352.7 / 14 VEV 2242.2 / 15 VEV 2305.4 / 16 VEV 2081 / 17 VEV 2099.1 / 18 VEV 2386.9 / 19 VEV 2516.6 / 20 VEV 2572.8 / 21 VEV 2629.3 / 22 VEV 2764.1 / 23 VEV 2296.1 / 24 VEV 2391.1 / 25 VEV 2109.6 / 26 VEV 2226.3 / 27 VEV 2472 / 28 VEV 2763.1 / 29 VEV 2572 / 30 VEV 2955.6 / 
+For seedno 2015 mclust finished ( 30 )  Best bic groups are:  30 22 28 21 20 29 19 27 
+
+K-Mix program input: N=989 (Ncomplete=989, Nincomplete=0), d=5-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=7.  Read (SIGMA_l,w_l) for l=1..465.  Seed=patrick
+    With Burn=1000, Thin=5, and Samples=1000, there will 6000 draws.
+ -- finished iteration # 1000 --
+ -- finished iteration # 2000 --
+ -- finished iteration # 3000 --
+ -- finished iteration # 4000 --
+ -- finished iteration # 5000 --
+ -- finished iteration # 6000 --
+C program finished normally.
+Making predictions * 
+
+
+ ==== Post-MPDPM results for cvno = 21 :: 8675.598 4947.101 4282.091 5359.548 4244.924 4616.249 
+
+
+K-Mix program input: N=989 (Ncomplete=989, Nincomplete=0), d=5-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=7.  Read (SIGMA_l,w_l) for l=1..1.  Seed=patrick
+    With Burn=2000, Thin=10, and Samples=1000, there will 12000 draws.
+ -- finished iteration # 1000 --
+ -- finished iteration # 2000 --
+ -- finished iteration # 3000 --
+ -- finished iteration # 4000 --
+ -- finished iteration # 5000 --
+ -- finished iteration # 6000 --
+ -- finished iteration # 7000 --
+ -- finished iteration # 8000 --
+ -- finished iteration # 9000 --
+ -- finished iteration # 10000 --
+ -- finished iteration # 11000 --
+ -- finished iteration # 12000 --
+C program finished normally.
+Making predictions * 
+
+ ***** 
+ ***** 
+Results for cvno = 21 :: 8675.6 4947.1 4282.1 5359.5 4244.9 4616.2 4511.5 
+
+Totals at cvno = 21 :: 242018.1 139866.7 146136.5 151092 147237.4 129561 139239.9
+ ***** 
+ *****      |      Out-of-bag   |       Test set    |
+Tree |      MSE  %Var(y) |      MSE  %Var(y) |
+ 100 |   0.5888    58.94 |   0.4848    51.75 |
+ 200 |   0.5874    58.80 |   0.4862    51.91 |
+ 300 |   0.5876    58.82 |   0.4817    51.42 |
+ 400 |   0.5874    58.80 |   0.4843    51.70 |
+ 500 |   0.5875    58.81 |   0.4855    51.83 |
+ 600 |   0.5871    58.77 |   0.4858    51.86 |
+ 700 |    0.587    58.75 |   0.4862    51.90 |
+ 800 |   0.5865    58.71 |   0.4881    52.10 |
+ 900 |   0.5863    58.69 |   0.4867    51.95 |
+1000 |   0.5861    58.66 |   0.4871    52.00 |
+1100 |   0.5864    58.70 |   0.4871    52.00 |
+1200 |   0.5867    58.73 |   0.4874    52.03 |
+1300 |   0.5868    58.74 |   0.4875    52.04 |
+1400 |   0.5867    58.73 |   0.4875    52.04 |
+1500 |   0.5866    58.72 |   0.4876    52.05 |
+3.320117e+00 
+         114 
+0.000000e+00 
+1.903108e-05 
+ kNN: initial k = 5 ... with best k = 5  ( 1 -- 15 )
+
+
+Preliminary results for cvno = 22 :: 10743.87 5591.928 5882.778 5776.321 6005.214 
+
+30:: 1 XXX 0 / 2 VEV 422.2 / 3 VEV 494 / 4 VVV 793.1 / 5 VVV 1134.4 / 6 VVV 1555.2 / 7 VEV 1231.4 / 8 VEV 1451.5 / 9 VEV 1967.4 / 10 VEV 1957.7 / 11 EEV 2107.5 / 12 VEV 2206.9 / 13 VEV 2249.4 / 14 VEV 2183.3 / 15 VEV 2184.2 / 16 VEV 2070.2 / 17 VEV 2078.1 / 18 VEV 2118.4 / 19 EEV 2153.3 / 20 VEV 2674 / 21 VEV 2669.8 / 22 VEV 3133.5 / 23 VEV 2561.7 / 24 VEV 2849.9 / 25 VEV 2877.5 / 26 VEV 3504.5 / 27 VEV 3396.5 / 28 VEV 3293.6 / 29 VEV 3648.5 / 30 VEV 3442.9 / 
+For seedno 2015 mclust finished ( 30 )  Best bic groups are:  29 26 30 27 28 22 25 24 
+
+K-Mix program input: N=989 (Ncomplete=989, Nincomplete=0), d=5-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=7.  Read (SIGMA_l,w_l) for l=1..465.  Seed=patrick
+    With Burn=1000, Thin=5, and Samples=1000, there will 6000 draws.
+ -- finished iteration # 1000 --
+ -- finished iteration # 2000 --
+ -- finished iteration # 3000 --
+ -- finished iteration # 4000 --
+ -- finished iteration # 5000 --
+ -- finished iteration # 6000 --
+C program finished normally.
+Making predictions * 
+
+
+ ==== Post-MPDPM results for cvno = 22 :: 10743.87 5591.928 5882.778 5776.321 6005.214 6191.848 
+
+
+K-Mix program input: N=989 (Ncomplete=989, Nincomplete=0), d=5-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=7.  Read (SIGMA_l,w_l) for l=1..1.  Seed=patrick
+    With Burn=2000, Thin=10, and Samples=1000, there will 12000 draws.
+ -- finished iteration # 1000 --
+ -- finished iteration # 2000 --
+ -- finished iteration # 3000 --
+ -- finished iteration # 4000 --
+ -- finished iteration # 5000 --
+ -- finished iteration # 6000 --
+ -- finished iteration # 7000 --
+ -- finished iteration # 8000 --
+ -- finished iteration # 9000 --
+ -- finished iteration # 10000 --
+ -- finished iteration # 11000 --
+ -- finished iteration # 12000 --
+C program finished normally.
+Making predictions * 
+
+ ***** 
+ ***** 
+Results for cvno = 22 :: 10743.9 5591.9 5882.8 5776.3 6005.2 6191.8 6002.8 
+
+Totals at cvno = 22 :: 252761.9 145458.6 152019.2 156868.3 153242.6 135752.9 145242.7
+ ***** 
+ *****      |      Out-of-bag   |       Test set    |
+Tree |      MSE  %Var(y) |      MSE  %Var(y) |
+ 100 |   0.5859    58.65 |   0.3968    58.45 |
+ 200 |   0.5808    58.14 |   0.3995    58.85 |
+ 300 |    0.581    58.16 |   0.3996    58.86 |
+ 400 |   0.5819    58.25 |   0.4037    59.47 |
+ 500 |   0.5808    58.14 |   0.4024    59.27 |
+ 600 |     0.58    58.06 |   0.4008    59.04 |
+ 700 |   0.5801    58.07 |   0.4023    59.26 |
+ 800 |     0.58    58.06 |   0.4017    59.17 |
+ 900 |   0.5803    58.08 |   0.4018    59.19 |
+1000 |   0.5798    58.04 |   0.4014    59.12 |
+1100 |   0.5799    58.05 |   0.4005    58.99 |
+1200 |   0.5804    58.10 |   0.4008    59.03 |
+1300 |   0.5806    58.11 |   0.3999    58.90 |
+1400 |   0.5807    58.13 |   0.4003    58.96 |
+1500 |   0.5806    58.12 |   0.4004    58.97 |
+3.669297e+00 
+         115 
+0.000000e+00 
+1.945894e-05 
+ kNN: initial k = 5 ... with best k = 4  ( 1 -- 15 )
+
+
+Preliminary results for cvno = 23 :: 7868.818 4640.371 3725.425 5157.054 3831.749 
+
+30:: 1 XXX 0 / 2 VEV 425.8 / 3 VEV 492.1 / 4 VEV 803.6 / 5 VEV 949.1 / 6 VVV 1533.1 / 7 VVV 1935.6 / 8 VEV 1409.2 / 9 VEV 1764 / 10 VEV 2203.2 / 11 VEV 2405.7 / 12 VEV 2664.6 / 13 VEV 2621.8 / 14 VEV 2634.6 / 15 VEV 2783.6 / 16 VEV 2656.3 / 17 VEV 2986 / 18 VEV 2696 / 19 EEV 2338.3 / 20 VEV 2931.5 / 21 VEV 2696.6 / 22 VEV 2446.3 / 23 VEV 2986.9 / 24 VEV 2921.3 / 25 VEV 2739 / 26 VEV 2898.8 / 27 EEV 2929.9 / 28 VEV 3371.9 / 29 VEV 3758.3 / 30 VEV 3365 / 
+For seedno 2015 mclust finished ( 30 )  Best bic groups are:  29 28 30 23 17 20 27 24 
+
+K-Mix program input: N=989 (Ncomplete=989, Nincomplete=0), d=5-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=7.  Read (SIGMA_l,w_l) for l=1..465.  Seed=patrick
+    With Burn=1000, Thin=5, and Samples=1000, there will 6000 draws.
+ -- finished iteration # 1000 --
+ -- finished iteration # 2000 --
+ -- finished iteration # 3000 --
+ -- finished iteration # 4000 --
+ -- finished iteration # 5000 --
+ -- finished iteration # 6000 --
+C program finished normally.
+Making predictions * 
+
+
+ ==== Post-MPDPM results for cvno = 23 :: 7868.818 4640.371 3725.425 5157.054 3831.749 4563.865 
+
+
+K-Mix program input: N=989 (Ncomplete=989, Nincomplete=0), d=5-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=7.  Read (SIGMA_l,w_l) for l=1..1.  Seed=patrick
+    With Burn=2000, Thin=10, and Samples=1000, there will 12000 draws.
+ -- finished iteration # 1000 --
+ -- finished iteration # 2000 --
+ -- finished iteration # 3000 --
+ -- finished iteration # 4000 --
+ -- finished iteration # 5000 --
+ -- finished iteration # 6000 --
+ -- finished iteration # 7000 --
+ -- finished iteration # 8000 --
+ -- finished iteration # 9000 --
+ -- finished iteration # 10000 --
+ -- finished iteration # 11000 --
+ -- finished iteration # 12000 --
+C program finished normally.
+Making predictions * 
+
+ ***** 
+ ***** 
+Results for cvno = 23 :: 7868.8 4640.4 3725.4 5157.1 3831.7 4563.9 3610 
+
+Totals at cvno = 23 :: 260630.7 150099 155744.7 162025.4 157074.4 140316.7 148852.7
+ ***** 
+ *****      |      Out-of-bag   |       Test set    |
+Tree |      MSE  %Var(y) |      MSE  %Var(y) |
+ 100 |   0.5787    57.93 |   0.6016    96.90 |
+ 200 |   0.5741    57.47 |   0.6024    97.03 |
+ 300 |   0.5744    57.50 |      0.6    96.65 |
+ 400 |   0.5757    57.63 |   0.6014    96.88 |
+ 500 |   0.5751    57.56 |   0.6005    96.72 |
+ 600 |   0.5742    57.48 |   0.6009    96.78 |
+ 700 |   0.5747    57.53 |   0.5991    96.50 |
+ 800 |   0.5745    57.51 |   0.5972    96.20 |
+ 900 |   0.5753    57.59 |   0.5976    96.26 |
+1000 |   0.5751    57.57 |   0.5973    96.21 |
+1100 |   0.5753    57.58 |   0.5954    95.90 |
+1200 |   0.5751    57.57 |    0.596    96.00 |
+1300 |    0.575    57.56 |   0.5959    95.99 |
+1400 |   0.5746    57.52 |   0.5959    95.99 |
+1500 |   0.5745    57.51 |   0.5965    96.08 |
+3.320117e+00 
+         114 
+0.000000e+00 
+1.913258e-05 
+ kNN: initial k = 5 ... with best k = 4  ( 1 -- 15 )
+
+
+Preliminary results for cvno = 24 :: 7197.034 6915.201 5773.292 7584.166 5692.574 
+
+30:: 1 XXX 0 / 2 VEV 430.5 / 3 VEV 759.1 / 4 VEV 815.1 / 5 VVV 1129.7 / 6 VEV 1178.7 / 7 VEV 1350.5 / 8 VEV 1589.3 / 9 VEV 1828.5 / 10 VEV 2001.2 / 11 VEV 1821.3 / 12 VEV 1997.8 / 13 EEV 2015.6 / 14 VEV 2257.4 / 15 VEV 2489.3 / 16 VEV 2407.8 / 17 VEV 2489.5 / 18 VEV 2400.7 / 19 VEV 2608.1 / 20 VEV 2817.4 / 21 VEV 2522.7 / 22 VEV 2797.7 / 23 VEV 2682.6 / 24 VEV 3100.2 / 25 VEV 3357.1 / 26 VEV 3459.1 / 27 VEV 3067.3 / 28 VEV 3460 / 29 VEV 3516.1 / 30 VEV 3181 / 
+For seedno 2015 mclust finished ( 30 )  Best bic groups are:  29 28 26 25 30 24 27 20 
+
+K-Mix program input: N=989 (Ncomplete=989, Nincomplete=0), d=5-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=7.  Read (SIGMA_l,w_l) for l=1..465.  Seed=patrick
+    With Burn=1000, Thin=5, and Samples=1000, there will 6000 draws.
+ -- finished iteration # 1000 --
+ -- finished iteration # 2000 --
+ -- finished iteration # 3000 --
+ -- finished iteration # 4000 --
+ -- finished iteration # 5000 --
+ -- finished iteration # 6000 --
+C program finished normally.
+Making predictions * 
+
+
+ ==== Post-MPDPM results for cvno = 24 :: 7197.034 6915.201 5773.292 7584.166 5692.574 6313.842 
+
+
+K-Mix program input: N=989 (Ncomplete=989, Nincomplete=0), d=5-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=7.  Read (SIGMA_l,w_l) for l=1..1.  Seed=patrick
+    With Burn=2000, Thin=10, and Samples=1000, there will 12000 draws.
+ -- finished iteration # 1000 --
+ -- finished iteration # 2000 --
+ -- finished iteration # 3000 --
+ -- finished iteration # 4000 --
+ -- finished iteration # 5000 --
+ -- finished iteration # 6000 --
+ -- finished iteration # 7000 --
+ -- finished iteration # 8000 --
+ -- finished iteration # 9000 --
+ -- finished iteration # 10000 --
+ -- finished iteration # 11000 --
+ -- finished iteration # 12000 --
+C program finished normally.
+Making predictions * 
+
+ ***** 
+ ***** 
+Results for cvno = 24 :: 7197 6915.2 5773.3 7584.2 5692.6 6313.8 5555.4 
+
+Totals at cvno = 24 :: 267827.8 157014.2 161518 169609.6 162767 146630.6 154408.1
+ ***** 
+ *****      |      Out-of-bag   |       Test set    |
+Tree |      MSE  %Var(y) |      MSE  %Var(y) |
+ 100 |   0.5783    57.89 |   0.8022    73.91 |
+ 200 |   0.5753    57.59 |   0.7798    71.86 |
+ 300 |   0.5759    57.65 |   0.7756    71.47 |
+ 400 |   0.5768    57.74 |   0.7758    71.48 |
+ 500 |   0.5758    57.64 |   0.7804    71.91 |
+ 600 |   0.5754    57.60 |   0.7805    71.92 |
+ 700 |   0.5756    57.62 |   0.7787    71.75 |
+ 800 |   0.5756    57.62 |   0.7806    71.93 |
+ 900 |   0.5757    57.63 |   0.7802    71.89 |
+1000 |   0.5757    57.63 |   0.7796    71.84 |
+1100 |   0.5756    57.62 |   0.7798    71.85 |
+1200 |   0.5759    57.65 |    0.781    71.97 |
+1300 |    0.576    57.66 |   0.7802    71.89 |
+1400 |   0.5759    57.65 |   0.7794    71.82 |
+1500 |   0.5758    57.64 |    0.779    71.77 |
+3.320117e+00 
+         114 
+0.000000e+00 
+ 1.81585e-05 
+ kNN: initial k = 5 ... with best k = 5  ( 1 -- 15 )
+
+
+Preliminary results for cvno = 25 :: 12311.4 8836.486 8762.787 8914.534 8738.43 
+
+30:: 1 XXX 0 / 2 VEV 432.1 / 3 VEV 498.3 / 4 VEV 809 / 5 VVV 1134 / 6 VEV 1145.2 / 7 VEV 1206.6 / 8 VEV 1448.8 / 9 VEV 1605.9 / 10 VEV 1915.8 / 11 VEV 2088.9 / 12 VEV 2167.1 / 13 VEV 2170 / 14 EEV 2074.8 / 15 VEV 2588.1 / 16 VEV 2764.7 / 17 VEV 2494.9 / 18 VEV 2643.4 / 19 VEV 2620.6 / 20 VEV 3187.5 / 21 VEV 3115.2 / 22 VEV 3443.3 / 23 VEV 2839.2 / 24 VEV 2753.4 / 25 VEV 3113.8 / 26 VEV 3081.8 / 27 VEV 2914 / 28 VEV 3279.5 / 29 VEV 3137.7 / 30 VEV 3293.5 / 
+For seedno 2015 mclust finished ( 30 )  Best bic groups are:  22 30 28 20 29 21 25 26 
+
+K-Mix program input: N=989 (Ncomplete=989, Nincomplete=0), d=5-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=7.  Read (SIGMA_l,w_l) for l=1..465.  Seed=patrick
+    With Burn=1000, Thin=5, and Samples=1000, there will 6000 draws.
+ -- finished iteration # 1000 --
+ -- finished iteration # 2000 --
+ -- finished iteration # 3000 --
+ -- finished iteration # 4000 --
+ -- finished iteration # 5000 --
+ -- finished iteration # 6000 --
+C program finished normally.
+Making predictions * 
+
+
+ ==== Post-MPDPM results for cvno = 25 :: 12311.4 8836.486 8762.787 8914.534 8738.43 8540.891 
+
+
+K-Mix program input: N=989 (Ncomplete=989, Nincomplete=0), d=5-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=7.  Read (SIGMA_l,w_l) for l=1..1.  Seed=patrick
+    With Burn=2000, Thin=10, and Samples=1000, there will 12000 draws.
+ -- finished iteration # 1000 --
+ -- finished iteration # 2000 --
+ -- finished iteration # 3000 --
+ -- finished iteration # 4000 --
+ -- finished iteration # 5000 --
+ -- finished iteration # 6000 --
+ -- finished iteration # 7000 --
+ -- finished iteration # 8000 --
+ -- finished iteration # 9000 --
+ -- finished iteration # 10000 --
+ -- finished iteration # 11000 --
+ -- finished iteration # 12000 --
+C program finished normally.
+Making predictions * 
+
+ ***** 
+ ***** 
+Results for cvno = 25 :: 12311.4 8836.5 8762.8 8914.5 8738.4 8540.9 8399.1 
+
+Totals at cvno = 25 :: 280139.2 165850.7 170280.7 178524.1 171505.4 155171.5 162807.2
+ ***** 
+ ***** > cat('\n\nFinal results :',colSums(res),'\n')
+
+
+Final results : 280139.2 165850.7 170280.7 178524.1 171505.4 155171.5 162807.2 
+> 	
+> 	
+> 	
+> 	
+> 
+> 
+> 
+> 
+> 
+> 
+> proc.time()
+    user   system  elapsed 
+4443.442   17.567 4672.669 

@@ -1,0 +1,496 @@
+
+R version 3.1.2 (2014-10-31) -- "Pumpkin Helmet"
+Copyright (C) 2014 The R Foundation for Statistical Computing
+Platform: x86_64-apple-darwin13.4.0 (64-bit)
+
+R is free software and comes with ABSOLUTELY NO WARRANTY.
+You are welcome to redistribute it under certain conditions.
+Type 'license()' or 'licence()' for distribution details.
+
+  Natural language support but running in an English locale
+
+R is a collaborative project with many contributors.
+Type 'contributors()' for more information and
+'citation()' on how to cite R or R packages in publications.
+
+Type 'demo()' for some demos, 'help()' for on-line help, or
+'help.start()' for an HTML browser interface to help.
+Type 'q()' to quit R.
+
+[Previously saved workspace restored]
+
+> setwd("/Users/clanker/Documents/Archive13/research/final/paper1sims_v3/doppler")
+> ## This is a test file to see how the prior for y in the mixture should be composed.
+> source("../kmixfun_v34.R")
+Package 'mclust' version 4.3
+Loading required package: MASS
+> ## but use the kmix2.so file from this directory:
+> sodir <- "../code"
+> library(parallel)
+> 
+> runtest.fun <- function(seedno){
++ 
++     yind <- 1
++     N <- 2048
++     ## great results: seedno=2013, N=2048*2, N/16
++     x <- (1:N)/N
++     set.seed(seedno)
++     x <- sample(x)  # to have randomized order to x
++     r1 <- sqrt(x) * sqrt(1-x) * sin(2.1*pi/(x+.05))
++     set.seed(seedno)
++     y1 <- r1 + rnorm(length(r1),0,.1)
++     train <- cbind(y1, x)
++     x <- (1:5000)/5000
++     r2 <- sqrt(x) * sqrt(1-x) * sin(2.1*pi/(x+.05))
++     test <- cbind(r2, x)
++ 
++     cat("For ",seedno,": dimension of train is:",dim(train),", and test is:",dim(test),"\n")
++ 
++     set.seed(2015)
++     totaltime1 <- system.time({
++         myprior <- run.mclust_v2(train, sampsize=2048, seedno=seedno, cmax=30, printlevel=1)
++         ## ##        opt.beta <- 1/find.alpha(myprior$prob)
++         ## ## removed opt.beta so reduce parameterization.
++         opt.beta <- 1
++     })
++     totaltime1 <- as.double(totaltime1[1])
++ 
++     Burn=500; J=100; Thin=5
++ 
++     set.seed(2015)
++     totaltime2 <- system.time({
++         pred.kmix <- MPDPM(X=train, S=myprior$mat, wl=myprior$wt, n=40, Burn=Burn, J=J, Thin=Thin,
++                            printlevel=2, iterprint=25000, a=1, b=opt.beta,
++                            seed=paste("seed",seedno,sep=""), so.dir=sodir,
++                            Xtest=cbind(NA, test[,-1]), yind=1, out.type=4)
++     })
++     totaltime2 <- as.double(totaltime2[1])
++     err1 <- sq.err(pred.kmix,y=test[,1],printout=F)
++     cat("     +=+",seedno,"+ MPDPM finished ::::: error ",round(err1,5),":: in",totaltime2,"sec...\n")
++     write.table(matrix(c(seedno, err1, pred.kmix), nrow=1),
++                 file="dopp_v3a_mpdpm.csv",sep=',',append=TRUE,row.names=F,col.names=F)
++ 
++ 
++     set.seed(2015)
++     Burn=2000; J=100; Thin=20
++     totaltime3 <- system.time({
++         pred.bmix <- DPMG(X=train, S=myprior$mat[,,1], wl=myprior$wt, n=40,
++                           kappa=1, Burn=Burn, J=J, Thin=Thin,
++                           printlevel=2, iterprint=25000, a=1, b=opt.beta,
++                           seed=paste("seed",seedno,sep=""), so.dir=sodir,
++                           Xtest=cbind(NA, test[,-1]), yind=1, out.type=4)
++     })
++     totaltime3 <- as.double(totaltime3[1])
++     err2 <- sq.err(pred.bmix,y=test[,1],printout=F)
++     cat("     +=+",seedno,"+  DPMG finished ::::: error ",round(err2,5)," (",round(err1/err2,4),
++         ") :: in",totaltime3,"sec...\n")
++     write.table(matrix(c(seedno, err2, pred.bmix), nrow=1),
++                 file="dopp_v3a_dpmg.csv",sep=',',append=TRUE,row.names=F,col.names=F)
++ 
++ }
+> 
+> out <- mclapply(1:25, runtest.fun, mc.cores=3)
+For  2 : dimension of train is: 2048 2 , and test is: 5000 2 
+For  1 : dimension of train is: 2048 2 , and test is: 5000 2 
+For  3 : dimension of train is: 2048 2 , and test is: 5000 2 
+For seedno 1 mclust finished ( 30 )  Best bic groups are:  17 13 14 16 19 18 11 12 
+
+K-Mix program input: N=2048 (Ncomplete=2048, Nincomplete=0), d=2-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=4.  Read (SIGMA_l,w_l) for l=1..465.  Seed=seed1
+    With Burn=500, Thin=5, and Samples=100, there will 1000 draws.
+For seedno 3 mclust finished ( 30 )  Best bic groups are:  16 15 17 14 19 18 12 11 
+
+K-Mix program input: N=2048 (Ncomplete=2048, Nincomplete=0), d=2-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=4.  Read (SIGMA_l,w_l) for l=1..465.  Seed=seed3
+    With Burn=500, Thin=5, and Samples=100, there will 1000 draws.
+C program finished normally.
+Making predictions C program finished normally.
+Making predictions For seedno 2 mclust finished ( 30 )  Best bic groups are:  13 16 14 19 15 20 21 12 
+
+K-Mix program input: N=2048 (Ncomplete=2048, Nincomplete=0), d=2-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=4.  Read (SIGMA_l,w_l) for l=1..465.  Seed=seed2
+    With Burn=500, Thin=5, and Samples=100, there will 1000 draws.
+* 
+     +=+ 1 + MPDPM finished ::::: error  0.04849 :: in 9.735 sec...
+
+K-Mix program input: N=2048 (Ncomplete=2048, Nincomplete=0), d=2-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=4.  Read (SIGMA_l,w_l) for l=1..1.  Seed=seed1
+    With Burn=2000, Thin=20, and Samples=100, there will 4000 draws.
+* 
+     +=+ 3 + MPDPM finished ::::: error  0.03685 :: in 9.83 sec...
+
+K-Mix program input: N=2048 (Ncomplete=2048, Nincomplete=0), d=2-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=4.  Read (SIGMA_l,w_l) for l=1..1.  Seed=seed3
+    With Burn=2000, Thin=20, and Samples=100, there will 4000 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 2 + MPDPM finished ::::: error  0.04564 :: in 10.225 sec...
+
+K-Mix program input: N=2048 (Ncomplete=2048, Nincomplete=0), d=2-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=4.  Read (SIGMA_l,w_l) for l=1..1.  Seed=seed2
+    With Burn=2000, Thin=20, and Samples=100, there will 4000 draws.
+C program finished normally.
+Making predictions C program finished normally.
+Making predictions * 
+     +=+ 1 +  DPMG finished ::::: error  0.55388  ( 0.0875 ) :: in 14.459 sec...
+For  4 : dimension of train is: 2048 2 , and test is: 5000 2 
+* 
+     +=+ 3 +  DPMG finished ::::: error  0.55483  ( 0.0664 ) :: in 14.474 sec...
+For  6 : dimension of train is: 2048 2 , and test is: 5000 2 
+C program finished normally.
+Making predictions * 
+     +=+ 2 +  DPMG finished ::::: error  0.5576  ( 0.0818 ) :: in 14.895 sec...
+For  5 : dimension of train is: 2048 2 , and test is: 5000 2 
+For seedno 4 mclust finished ( 30 )  Best bic groups are:  17 18 24 19 20 12 14 13 
+
+K-Mix program input: N=2048 (Ncomplete=2048, Nincomplete=0), d=2-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=4.  Read (SIGMA_l,w_l) for l=1..465.  Seed=seed4
+    With Burn=500, Thin=5, and Samples=100, there will 1000 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 4 + MPDPM finished ::::: error  0.05484 :: in 9.425 sec...
+
+K-Mix program input: N=2048 (Ncomplete=2048, Nincomplete=0), d=2-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=4.  Read (SIGMA_l,w_l) for l=1..1.  Seed=seed4
+    With Burn=2000, Thin=20, and Samples=100, there will 4000 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 4 +  DPMG finished ::::: error  0.55066  ( 0.0996 ) :: in 14.234 sec...
+For  7 : dimension of train is: 2048 2 , and test is: 5000 2 
+For seedno 5 mclust finished ( 30 )  Best bic groups are:  18 15 19 17 14 16 20 21 
+
+K-Mix program input: N=2048 (Ncomplete=2048, Nincomplete=0), d=2-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=4.  Read (SIGMA_l,w_l) for l=1..465.  Seed=seed5
+    With Burn=500, Thin=5, and Samples=100, there will 1000 draws.
+C program finished normally.
+Making predictions For seedno 6 mclust finished ( 30 )  Best bic groups are:  16 20 11 10 19 14 15 21 
+
+K-Mix program input: N=2048 (Ncomplete=2048, Nincomplete=0), d=2-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=4.  Read (SIGMA_l,w_l) for l=1..465.  Seed=seed6
+    With Burn=500, Thin=5, and Samples=100, there will 1000 draws.
+* 
+     +=+ 5 + MPDPM finished ::::: error  0.04444 :: in 10.031 sec...
+
+K-Mix program input: N=2048 (Ncomplete=2048, Nincomplete=0), d=2-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=4.  Read (SIGMA_l,w_l) for l=1..1.  Seed=seed5
+    With Burn=2000, Thin=20, and Samples=100, there will 4000 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 6 + MPDPM finished ::::: error  0.04025 :: in 10.013 sec...
+
+K-Mix program input: N=2048 (Ncomplete=2048, Nincomplete=0), d=2-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=4.  Read (SIGMA_l,w_l) for l=1..1.  Seed=seed6
+    With Burn=2000, Thin=20, and Samples=100, there will 4000 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 5 +  DPMG finished ::::: error  0.55625  ( 0.0799 ) :: in 14.198 sec...
+For  8 : dimension of train is: 2048 2 , and test is: 5000 2 
+C program finished normally.
+Making predictions * 
+     +=+ 6 +  DPMG finished ::::: error  0.55306  ( 0.0728 ) :: in 14.727 sec...
+For  9 : dimension of train is: 2048 2 , and test is: 5000 2 
+For seedno 8 mclust finished ( 30 )  Best bic groups are:  14 16 17 15 18 12 19 20 
+
+K-Mix program input: N=2048 (Ncomplete=2048, Nincomplete=0), d=2-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=4.  Read (SIGMA_l,w_l) for l=1..465.  Seed=seed8
+    With Burn=500, Thin=5, and Samples=100, there will 1000 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 8 + MPDPM finished ::::: error  0.03497 :: in 11.34 sec...
+
+K-Mix program input: N=2048 (Ncomplete=2048, Nincomplete=0), d=2-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=4.  Read (SIGMA_l,w_l) for l=1..1.  Seed=seed8
+    With Burn=2000, Thin=20, and Samples=100, there will 4000 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 8 +  DPMG finished ::::: error  0.5575  ( 0.0627 ) :: in 15.898 sec...
+For  11 : dimension of train is: 2048 2 , and test is: 5000 2 
+For seedno 7 mclust finished ( 30 )  Best bic groups are:  19 21 17 18 25 22 26 23 
+
+K-Mix program input: N=2048 (Ncomplete=2048, Nincomplete=0), d=2-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=4.  Read (SIGMA_l,w_l) for l=1..465.  Seed=seed7
+    With Burn=500, Thin=5, and Samples=100, there will 1000 draws.
+For seedno 9 mclust finished ( 30 )  Best bic groups are:  15 11 12 14 16 13 18 17 
+
+K-Mix program input: N=2048 (Ncomplete=2048, Nincomplete=0), d=2-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=4.  Read (SIGMA_l,w_l) for l=1..465.  Seed=seed9
+    With Burn=500, Thin=5, and Samples=100, there will 1000 draws.
+C program finished normally.
+Making predictions C program finished normally.
+Making predictions * 
+     +=+ 9 + MPDPM finished ::::: error  0.04404 :: in 11.27 sec...
+* 
+     +=+ 7 + MPDPM finished ::::: error  0.03916 :: in 11.748 sec...
+
+K-Mix program input: N=2048 (Ncomplete=2048, Nincomplete=0), d=2-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=4.  Read (SIGMA_l,w_l) for l=1..1.  Seed=seed9
+    With Burn=2000, Thin=20, and Samples=100, there will 4000 draws.
+
+K-Mix program input: N=2048 (Ncomplete=2048, Nincomplete=0), d=2-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=4.  Read (SIGMA_l,w_l) for l=1..1.  Seed=seed7
+    With Burn=2000, Thin=20, and Samples=100, there will 4000 draws.
+C program finished normally.
+C program finished normally.
+Making predictions Making predictions * 
+     +=+ 9 +  DPMG finished ::::: error  0.51884  ( 0.0849 ) :: in 16.203 sec...
+For  12 : dimension of train is: 2048 2 , and test is: 5000 2 
+* 
+     +=+ 7 +  DPMG finished ::::: error  0.51906  ( 0.0754 ) :: in 16.331 sec...
+For  10 : dimension of train is: 2048 2 , and test is: 5000 2 
+For seedno 11 mclust finished ( 30 )  Best bic groups are:  16 12 18 19 14 11 13 15 
+
+K-Mix program input: N=2048 (Ncomplete=2048, Nincomplete=0), d=2-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=4.  Read (SIGMA_l,w_l) for l=1..465.  Seed=seed11
+    With Burn=500, Thin=5, and Samples=100, there will 1000 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 11 + MPDPM finished ::::: error  0.05176 :: in 10.806 sec...
+
+K-Mix program input: N=2048 (Ncomplete=2048, Nincomplete=0), d=2-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=4.  Read (SIGMA_l,w_l) for l=1..1.  Seed=seed11
+    With Burn=2000, Thin=20, and Samples=100, there will 4000 draws.
+C program finished normally.
+Making predictions For seedno 10 mclust finished ( 30 )  Best bic groups are:  15 11 14 17 16 24 10 18 
+
+K-Mix program input: N=2048 (Ncomplete=2048, Nincomplete=0), d=2-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=4.  Read (SIGMA_l,w_l) for l=1..465.  Seed=seed10
+    With Burn=500, Thin=5, and Samples=100, there will 1000 draws.
+* 
+     +=+ 11 +  DPMG finished ::::: error  0.70501  ( 0.0734 ) :: in 15.658 sec...
+For  14 : dimension of train is: 2048 2 , and test is: 5000 2 
+C program finished normally.
+Making predictions * 
+     +=+ 10 + MPDPM finished ::::: error  0.03658 :: in 12.081 sec...
+
+K-Mix program input: N=2048 (Ncomplete=2048, Nincomplete=0), d=2-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=4.  Read (SIGMA_l,w_l) for l=1..1.  Seed=seed10
+    With Burn=2000, Thin=20, and Samples=100, there will 4000 draws.
+For seedno 12 mclust finished ( 30 )  Best bic groups are:  19 20 18 16 21 14 17 11 
+
+K-Mix program input: N=2048 (Ncomplete=2048, Nincomplete=0), d=2-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=4.  Read (SIGMA_l,w_l) for l=1..465.  Seed=seed12
+    With Burn=500, Thin=5, and Samples=100, there will 1000 draws.
+C program finished normally.
+Making predictions C program finished normally.
+Making predictions * 
+     +=+ 12 + MPDPM finished ::::: error  0.03615 :: in 11.696 sec...
+
+K-Mix program input: N=2048 (Ncomplete=2048, Nincomplete=0), d=2-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=4.  Read (SIGMA_l,w_l) for l=1..1.  Seed=seed12
+    With Burn=2000, Thin=20, and Samples=100, there will 4000 draws.
+* 
+     +=+ 10 +  DPMG finished ::::: error  0.55064  ( 0.0664 ) :: in 16.027 sec...
+For  13 : dimension of train is: 2048 2 , and test is: 5000 2 
+C program finished normally.
+Making predictions * 
+     +=+ 12 +  DPMG finished ::::: error  0.52316  ( 0.0691 ) :: in 16.068 sec...
+For  15 : dimension of train is: 2048 2 , and test is: 5000 2 
+For seedno 14 mclust finished ( 30 )  Best bic groups are:  13 14 18 19 15 16 12 17 
+
+K-Mix program input: N=2048 (Ncomplete=2048, Nincomplete=0), d=2-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=4.  Read (SIGMA_l,w_l) for l=1..465.  Seed=seed14
+    With Burn=500, Thin=5, and Samples=100, there will 1000 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 14 + MPDPM finished ::::: error  0.035 :: in 9.731 sec...
+
+K-Mix program input: N=2048 (Ncomplete=2048, Nincomplete=0), d=2-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=4.  Read (SIGMA_l,w_l) for l=1..1.  Seed=seed14
+    With Burn=2000, Thin=20, and Samples=100, there will 4000 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 14 +  DPMG finished ::::: error  0.55509  ( 0.0631 ) :: in 13.983 sec...
+For  17 : dimension of train is: 2048 2 , and test is: 5000 2 
+For seedno 13 mclust finished ( 30 )  Best bic groups are:  19 24 10 26 20 11 25 27 
+
+K-Mix program input: N=2048 (Ncomplete=2048, Nincomplete=0), d=2-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=4.  Read (SIGMA_l,w_l) for l=1..465.  Seed=seed13
+    With Burn=500, Thin=5, and Samples=100, there will 1000 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 13 + MPDPM finished ::::: error  0.04069 :: in 9.684 sec...
+
+K-Mix program input: N=2048 (Ncomplete=2048, Nincomplete=0), d=2-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=4.  Read (SIGMA_l,w_l) for l=1..1.  Seed=seed13
+    With Burn=2000, Thin=20, and Samples=100, there will 4000 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 13 +  DPMG finished ::::: error  0.56444  ( 0.0721 ) :: in 14.162 sec...
+For  16 : dimension of train is: 2048 2 , and test is: 5000 2 
+For seedno 15 mclust finished ( 30 )  Best bic groups are:  15 16 17 18 19 14 20 24 
+
+K-Mix program input: N=2048 (Ncomplete=2048, Nincomplete=0), d=2-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=4.  Read (SIGMA_l,w_l) for l=1..465.  Seed=seed15
+    With Burn=500, Thin=5, and Samples=100, there will 1000 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 15 + MPDPM finished ::::: error  0.03445 :: in 10.75 sec...
+
+K-Mix program input: N=2048 (Ncomplete=2048, Nincomplete=0), d=2-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=4.  Read (SIGMA_l,w_l) for l=1..1.  Seed=seed15
+    With Burn=2000, Thin=20, and Samples=100, there will 4000 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 15 +  DPMG finished ::::: error  0.55941  ( 0.0616 ) :: in 14.429 sec...
+For  18 : dimension of train is: 2048 2 , and test is: 5000 2 
+For seedno 17 mclust finished ( 30 )  Best bic groups are:  14 15 16 17 13 20 10 19 
+
+K-Mix program input: N=2048 (Ncomplete=2048, Nincomplete=0), d=2-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=4.  Read (SIGMA_l,w_l) for l=1..465.  Seed=seed17
+    With Burn=500, Thin=5, and Samples=100, there will 1000 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 17 + MPDPM finished ::::: error  0.04621 :: in 9.975 sec...
+
+K-Mix program input: N=2048 (Ncomplete=2048, Nincomplete=0), d=2-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=4.  Read (SIGMA_l,w_l) for l=1..1.  Seed=seed17
+    With Burn=2000, Thin=20, and Samples=100, there will 4000 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 17 +  DPMG finished ::::: error  0.5658  ( 0.0817 ) :: in 14.041 sec...
+For  20 : dimension of train is: 2048 2 , and test is: 5000 2 
+For seedno 16 mclust finished ( 30 )  Best bic groups are:  17 13 18 19 21 14 20 15 
+
+K-Mix program input: N=2048 (Ncomplete=2048, Nincomplete=0), d=2-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=4.  Read (SIGMA_l,w_l) for l=1..465.  Seed=seed16
+    With Burn=500, Thin=5, and Samples=100, there will 1000 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 16 + MPDPM finished ::::: error  0.03352 :: in 10.186 sec...
+
+K-Mix program input: N=2048 (Ncomplete=2048, Nincomplete=0), d=2-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=4.  Read (SIGMA_l,w_l) for l=1..1.  Seed=seed16
+    With Burn=2000, Thin=20, and Samples=100, there will 4000 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 16 +  DPMG finished ::::: error  0.54639  ( 0.0613 ) :: in 14.401 sec...
+For  19 : dimension of train is: 2048 2 , and test is: 5000 2 
+For seedno 18 mclust finished ( 30 )  Best bic groups are:  23 15 24 16 18 19 26 21 
+
+K-Mix program input: N=2048 (Ncomplete=2048, Nincomplete=0), d=2-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=4.  Read (SIGMA_l,w_l) for l=1..465.  Seed=seed18
+    With Burn=500, Thin=5, and Samples=100, there will 1000 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 18 + MPDPM finished ::::: error  0.04724 :: in 9.718 sec...
+
+K-Mix program input: N=2048 (Ncomplete=2048, Nincomplete=0), d=2-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=4.  Read (SIGMA_l,w_l) for l=1..1.  Seed=seed18
+    With Burn=2000, Thin=20, and Samples=100, there will 4000 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 18 +  DPMG finished ::::: error  0.51519  ( 0.0917 ) :: in 14.163 sec...
+For  21 : dimension of train is: 2048 2 , and test is: 5000 2 
+For seedno 20 mclust finished ( 30 )  Best bic groups are:  19 20 18 21 22 23 24 14 
+
+K-Mix program input: N=2048 (Ncomplete=2048, Nincomplete=0), d=2-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=4.  Read (SIGMA_l,w_l) for l=1..465.  Seed=seed20
+    With Burn=500, Thin=5, and Samples=100, there will 1000 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 20 + MPDPM finished ::::: error  0.04326 :: in 9.795 sec...
+
+K-Mix program input: N=2048 (Ncomplete=2048, Nincomplete=0), d=2-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=4.  Read (SIGMA_l,w_l) for l=1..1.  Seed=seed20
+    With Burn=2000, Thin=20, and Samples=100, there will 4000 draws.
+For seedno 19 mclust finished ( 30 )  Best bic groups are:  18 22 13 23 14 17 16 15 
+
+K-Mix program input: N=2048 (Ncomplete=2048, Nincomplete=0), d=2-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=4.  Read (SIGMA_l,w_l) for l=1..465.  Seed=seed19
+    With Burn=500, Thin=5, and Samples=100, there will 1000 draws.
+C program finished normally.
+Making predictions C program finished normally.
+Making predictions * 
+     +=+ 20 +  DPMG finished ::::: error  0.85149  ( 0.0508 ) :: in 16.205 sec...
+For  23 : dimension of train is: 2048 2 , and test is: 5000 2 
+* 
+     +=+ 19 + MPDPM finished ::::: error  0.05226 :: in 11.697 sec...
+
+K-Mix program input: N=2048 (Ncomplete=2048, Nincomplete=0), d=2-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=4.  Read (SIGMA_l,w_l) for l=1..1.  Seed=seed19
+    With Burn=2000, Thin=20, and Samples=100, there will 4000 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 19 +  DPMG finished ::::: error  0.55896  ( 0.0935 ) :: in 16.038 sec...
+For  22 : dimension of train is: 2048 2 , and test is: 5000 2 
+For seedno 21 mclust finished ( 30 )  Best bic groups are:  18 19 13 10 20 22 17 23 
+
+K-Mix program input: N=2048 (Ncomplete=2048, Nincomplete=0), d=2-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=4.  Read (SIGMA_l,w_l) for l=1..465.  Seed=seed21
+    With Burn=500, Thin=5, and Samples=100, there will 1000 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 21 + MPDPM finished ::::: error  0.04196 :: in 11.722 sec...
+
+K-Mix program input: N=2048 (Ncomplete=2048, Nincomplete=0), d=2-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=4.  Read (SIGMA_l,w_l) for l=1..1.  Seed=seed21
+    With Burn=2000, Thin=20, and Samples=100, there will 4000 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 21 +  DPMG finished ::::: error  0.54888  ( 0.0764 ) :: in 16.472 sec...
+For  24 : dimension of train is: 2048 2 , and test is: 5000 2 
+For seedno 22 mclust finished ( 30 )  Best bic groups are:  16 15 14 17 12 21 20 13 
+
+K-Mix program input: N=2048 (Ncomplete=2048, Nincomplete=0), d=2-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=4.  Read (SIGMA_l,w_l) for l=1..465.  Seed=seed22
+    With Burn=500, Thin=5, and Samples=100, there will 1000 draws.
+C program finished normally.
+Making predictions For seedno 23 mclust finished ( 30 )  Best bic groups are:  16 15 14 17 12 23 18 22 
+
+K-Mix program input: N=2048 (Ncomplete=2048, Nincomplete=0), d=2-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=4.  Read (SIGMA_l,w_l) for l=1..465.  Seed=seed23
+    With Burn=500, Thin=5, and Samples=100, there will 1000 draws.
+* 
+     +=+ 22 + MPDPM finished ::::: error  0.04701 :: in 11.026 sec...
+
+K-Mix program input: N=2048 (Ncomplete=2048, Nincomplete=0), d=2-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=4.  Read (SIGMA_l,w_l) for l=1..1.  Seed=seed22
+    With Burn=2000, Thin=20, and Samples=100, there will 4000 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 23 + MPDPM finished ::::: error  0.03474 :: in 11.066 sec...
+
+K-Mix program input: N=2048 (Ncomplete=2048, Nincomplete=0), d=2-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=4.  Read (SIGMA_l,w_l) for l=1..1.  Seed=seed23
+    With Burn=2000, Thin=20, and Samples=100, there will 4000 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 22 +  DPMG finished ::::: error  0.55777  ( 0.0843 ) :: in 15.61 sec...
+For  25 : dimension of train is: 2048 2 , and test is: 5000 2 
+C program finished normally.
+Making predictions * 
+     +=+ 23 +  DPMG finished ::::: error  0.55615  ( 0.0625 ) :: in 16.383 sec...
+For seedno 24 mclust finished ( 30 )  Best bic groups are:  14 15 16 17 18 19 20 11 
+
+K-Mix program input: N=2048 (Ncomplete=2048, Nincomplete=0), d=2-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=4.  Read (SIGMA_l,w_l) for l=1..465.  Seed=seed24
+    With Burn=500, Thin=5, and Samples=100, there will 1000 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 24 + MPDPM finished ::::: error  0.06091 :: in 9.032 sec...
+
+K-Mix program input: N=2048 (Ncomplete=2048, Nincomplete=0), d=2-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=4.  Read (SIGMA_l,w_l) for l=1..1.  Seed=seed24
+    With Burn=2000, Thin=20, and Samples=100, there will 4000 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 24 +  DPMG finished ::::: error  0.56047  ( 0.1087 ) :: in 12.49 sec...
+For seedno 25 mclust finished ( 30 )  Best bic groups are:  19 18 15 16 20 17 21 22 
+
+K-Mix program input: N=2048 (Ncomplete=2048, Nincomplete=0), d=2-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=4.  Read (SIGMA_l,w_l) for l=1..465.  Seed=seed25
+    With Burn=500, Thin=5, and Samples=100, there will 1000 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 25 + MPDPM finished ::::: error  0.06142 :: in 8.509 sec...
+
+K-Mix program input: N=2048 (Ncomplete=2048, Nincomplete=0), d=2-variate observations, n=40.
+    Parameters:  a=1.000000, b=1.000000, rho=4.  Read (SIGMA_l,w_l) for l=1..1.  Seed=seed25
+    With Burn=2000, Thin=20, and Samples=100, there will 4000 draws.
+C program finished normally.
+Making predictions * 
+     +=+ 25 +  DPMG finished ::::: error  0.54044  ( 0.1136 ) :: in 11.978 sec...
+> 
+> proc.time()
+    user   system  elapsed 
+4796.358   18.785 2789.295 
